@@ -82,6 +82,7 @@ function updateGridAnalysisUi(){
  const analyze=$("analyzeGridEdges"),clear=$("clearGridAdjustments"),box=$("gridAnalysis");
  if(analyze)analyze.disabled=gridCorners.length!==4||!gridImage;
  if(clear)clear.disabled=gridCorners.length!==4||(!gridRowOffsets.length&&!gridColOffsets.length);
+ const sampleButton=$("beginSampling");if(sampleButton)sampleButton.textContent=gridCorners.length===4?"تشخیص رنگ با شبکه تنظیم‌شده":"آماده‌سازی تصویر ردیف";
  if(box){
   box.className="grid-analysis"+(gridAnalysisStats?" good":"");
   box.innerHTML=gridAnalysisStats?"<b>تحلیل کمکی انجام شد · "+gridAnalysisStats.adjusted+" خط بررسی‌شده</b><span>میانگین تغییر روشنایی: "+gridAnalysisStats.mean.toFixed(1)+" واحد از ۲۵۵ · این نتیجه فقط پیشنهاد تصویری است و مرز واقعی خانه‌ها را تضمین نمی‌کند.</span>":"<b>تحلیل تصویر هنوز انجام نشده است.</b><span>پس از تعیین چهار گوشه، اختلاف روشنایی دو سوی خطوط برای پیشنهاد جابه‌جایی محدود بررسی می‌شود.</span>";
@@ -456,7 +457,7 @@ function finishGridCalibratedRow(){
  $("sequence").value=sampledCodes.join(",");index=0;selectedCellIndex=null;resampleTargetIndex=null;renderSequence();renderSampleReview();drawCalibrationMarkers();
  $("sampleStatus").textContent="تشخیص شبکه‌ای ردیف "+row+" با استفاده از "+n+" مرکز خانه انجام شد. "+(mirror?"نیمه اول برای قرینه‌سازی ثبت شد. ":"")+" "+(uncertain.length?"خانه‌های مشکوک: "+uncertain.slice(0,30).join("، ")+(uncertain.length>30?" و "+(uncertain.length-30)+" مورد دیگر":"")+".":"فاصله رنگ‌های نمونه‌برداری‌شده مناسب بود؛ نتیجه را با تصویر مقایسه کن.")+" این روش از شبکه دستی/اصلاح‌شده استفاده می‌کند و تشخیص هوشمند رنگ نخ نیست.";
 }
-$("beginSampling").onclick=()=>{if(!state.image){$("sampleStatus").textContent="ابتدا عکس نقشه را در بخش نقشه ذخیره کن.";return}sampledCodes=[];sampleGeometry=[];sampleQuality=[];calibrationPoints=[];resampleTargetIndex=null;sampleFocusPoint=null;sampleImageReady=false;gridSamplingPending=gridCorners.length===4&&!!gridImage;renderSampleReview();$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent=gridSamplingPending?"در حال آماده‌سازی تصویر و تشخیص خانه‌ها با شبکه تنظیم‌شده…":"در حال آماده‌کردن تصویر…";drawSampleImage()};
+$("beginSampling").onclick=()=>{if(!state.image){$("sampleStatus").textContent="ابتدا عکس نقشه را در بخش نقشه ذخیره کن.";return}if(!colors.length){$("sampleStatus").textContent="ابتدا دست‌کم یک رنگ در بخش تعریف رنگ‌ها اضافه کن.";return}sampledCodes=[];sampleGeometry=[];sampleQuality=[];calibrationPoints=[];resampleTargetIndex=null;sampleFocusPoint=null;sampleImageReady=false;gridSamplingPending=gridCorners.length===4&&!!gridImage;renderSampleReview();$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent=gridSamplingPending?"در حال آماده‌سازی تصویر و تشخیص خانه‌ها با شبکه تنظیم‌شده…":"در حال آماده‌کردن تصویر…";drawSampleImage()};
 $("undoSample").onclick=()=>{if(sampledCodes.length){sampledCodes.pop();$("sequence").value=sampledCodes.join(",");renderSequence();$("sampleStatus").textContent="آخرین خانه از توالی حذف شد."}else $("sampleStatus").textContent="هنوز توالی‌ای برای حذف وجود ندارد."};
 $("clearSamples").onclick=()=>{sampledCodes=[];sampleGeometry=[];sampleQuality=[];calibrationPoints=[];resampleTargetIndex=null;sampleFocusPoint=null;$("sequence").value="";renderSampleReview();index=0;renderSequence();$("sampleStatus").textContent="توالی پاک شد."};
 
