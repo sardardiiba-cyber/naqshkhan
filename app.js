@@ -523,7 +523,7 @@ function speakTest(){
 }
 $("testVoice").onclick=async()=>{let code=colors[0]?.code;if(code){try{let clip=await getColorAudio(code);if(clip){let a=new Audio(URL.createObjectURL(clip));a.onended=()=>URL.revokeObjectURL(a.src);await a.play();$("voiceStatus").textContent="صدای اختصاصی رنگ "+colors[0].name+" پخش شد.";return}}catch(e){}}speakTest()};
 $("groupMode").onchange=()=>{index=0;renderSequence();persistReader()};$("groupSize").onchange=()=>{index=0;renderSequence();persistReader()};$("sequence").oninput=()=>{index=0;renderSequence()};$("readMode").onchange=()=>{index=0;renderSequence()};$("rowNo").onchange=()=>{state.row=+$("rowNo").value;persistReader();showCurrent()};$("direction").onchange=()=>{state.direction=$("direction").value;persistReader();updateReaderMap()};renderSequence();
-let listening=false,recognitionStarting=false,recognitionRestartTimer=null;
+let listening=false,recognitionStarting=false,recognitionRestartTimer=null,voiceCommandBusy=false;
 function normalizeVoiceText(value){
  return String(value||"").toLowerCase()
   .replace(/[ي]/g,"ی").replace(/[ك]/g,"ک").replace(/[ۀة]/g,"ه")
@@ -561,9 +561,16 @@ async function executeVoiceCommand(type){
 async function command(phrase){
  const hits=commandMatches(phrase);
  if(!hits.length){$("commandStatus").textContent="عبارت شنیده‌شده: «"+phrase+"»؛ فرمان شناخته‌شده‌ای پیدا نشد.";return}
- await executeVoiceCommand(hits[0].type);
+ voiceCommandBusy=true;
+ if(recognition&&recognitionStarting){try{recognition.stop()}catch(e){}}
  const labels={next:"خانه بعدی",prev:"خانه قبلی",repeat:"تکرار خانه",pause:"توقف خواندن",resume:"ادامه خواندن",nextRow:"ردیف بعدی",prevRow:"ردیف قبلی"};
- $("commandStatus").textContent="شنیده شد: «"+phrase+"» · اجرا شد: "+labels[hits[0].type];
+ try{
+  await executeVoiceCommand(hits[0].type);
+  $("commandStatus").textContent="شنیده شد: «"+phrase+"» · اجرا شد: "+labels[hits[0].type];
+ }finally{
+  voiceCommandBusy=false;
+  if(listening&&!recognitionRestartTimer)recognitionRestartTimer=setTimeout(()=>{recognitionRestartTimer=null;if(listening&&!recognitionStarting){recognition=null;startRecognition()}},900);
+ }
 }
 function stopRecognition(message){
  listening=false;recognitionStarting=false;
@@ -596,7 +603,7 @@ function startRecognition(){
   };
   rec.onend=()=>{
    if(rec!==recognition)return;recognitionStarting=false;
-   if(listening&&!recognitionRestartTimer)recognitionRestartTimer=setTimeout(()=>{recognitionRestartTimer=null;if(listening&&!recognitionStarting){recognition=null;startRecognition()}},800);
+   if(listening&&!voiceCommandBusy&&!recognitionRestartTimer)recognitionRestartTimer=setTimeout(()=>{recognitionRestartTimer=null;if(listening&&!voiceCommandBusy&&!recognitionStarting){recognition=null;startRecognition()}},800);
    else if(!listening){recognition=null;$("listen").textContent="فعال‌سازی میکروفون"}
   };
   rec.start();
