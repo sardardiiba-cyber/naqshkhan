@@ -28,6 +28,8 @@
 <div id="gridTool" class="grid-tool hidden">
  <div class="grid-tool-head"><div><h3>تنظیم شبکه روی نقشه</h3><p>چهار گوشه محدوده بافت را به‌ترتیب مشخص کن تا خطوط راهنمای ردیف و خانه روی تصویر قرار بگیرند.</p></div><span class="pill">پیش‌نمایش</span></div>
  <div class="grid-tool-actions"><button id="pickGridCorners" class="secondary" type="button">تعیین چهار گوشه محدوده</button><button id="resetGridCorners" class="secondary" type="button">پاک‌کردن نقاط</button></div>
+ <div class="grid-tool-actions"><button id="analyzeGridEdges" class="primary" type="button" disabled>تحلیل تصویر و پیشنهاد اصلاح خطوط</button><button id="clearGridAdjustments" class="secondary" type="button" disabled>بازگشت به شبکه اولیه</button></div>
+ <div class="grid-analysis" id="gridAnalysis" aria-live="polite"><b>تحلیل تصویر هنوز انجام نشده است.</b><span>پس از تعیین چهار گوشه، می‌توانی خطوط را با بررسی اختلاف روشنایی دو سوی هر خط به‌صورت کمکی تنظیم کنی.</span></div>
  <canvas id="gridCanvas" class="grid-canvas" aria-label="تصویر نقشه برای تعیین محدوده شبکه"></canvas>
  <div class="grid-tool-legend"><span><i class="legend-row"></i> خطوط ردیف</span><span><i class="legend-col"></i> خطوط خانه</span></div>
  <p id="gridStatus" class="map-note" aria-live="polite">پس از ذخیره نقشه، برای شروع چهار گوشه محدوده بافت را مشخص کن.</p>
