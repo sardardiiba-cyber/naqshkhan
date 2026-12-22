@@ -93,29 +93,36 @@ $("nextRow").onclick=()=>{stop();$("rowNo").value=Math.min(Math.max(1,+$("rows")
 function rgb(hex){let h=hex.replace("#","");return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]}
 function hexOf(r,g,b){return "#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("")}
 
-// نمونه‌برداری دقیق با لمس مرکز هر خانه؛ به‌جای حدس‌زدن شبکه نامنظم
-let sampledCodes=[];
+// تشخیص کمکی رنگ یک ردیف با کالیبراسیون دو سر ردیف؛ بدون فرض اندازه ثابت تصویر
+let sampledCodes=[],calibrationPoints=[],sampleImageReady=false;
 function drawSampleImage(){
  const c=$("sampleCanvas"); if(!c||!state.image)return;
- const im=new Image(); im.onload=()=>{c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext("2d").drawImage(im,0,0);$("sampleStatus").textContent="تصویر آماده است؛ حالا مرکز خانه‌ها را یکی‌یکی لمس کن.";}; im.src=state.image;
+ const im=new Image(); im.onload=()=>{c.width=im.naturalWidth;c.height=im.naturalHeight;const ctx=c.getContext("2d");ctx.drawImage(im,0,0);sampleImageReady=true;$("sampleStatus").textContent="تصویر آماده است. روی مرکز اولین خانه در جهت خواندن بزن.";};im.onerror=()=>$("sampleStatus").textContent="تصویر ذخیره‌شده باز نشد؛ دوباره نقشه را ذخیره کن.";im.src=state.image;
 }
 function sampleAt(x,y){
- const c=$("sampleCanvas"),ctx=c.getContext("2d",{willReadFrequently:true});
- const sx=Math.max(0,Math.min(c.width-1,Math.round(x))),sy=Math.max(0,Math.min(c.height-1,Math.round(y)));
- const d=ctx.getImageData(Math.max(0,sx-3),Math.max(0,sy-3),Math.min(7,c.width-Math.max(0,sx-3)),Math.min(7,c.height-Math.max(0,sy-3))).data;
- let r=0,g=0,b=0,n=0;for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];n++}
- const rgbSample=[r/n,g/n,b/n];let best=null,dist=Infinity;
- for(const color of colors){const q=rgb(color.hex),v=(rgbSample[0]-q[0])**2+(rgbSample[1]-q[1])**2+(rgbSample[2]-q[2])**2;if(v<dist){dist=v;best=color}}
- return best;
+ const c=$("sampleCanvas"),ctx=c.getContext("2d",{willReadFrequently:true}),sx=Math.max(0,Math.min(c.width-1,Math.round(x))),sy=Math.max(0,Math.min(c.height-1,Math.round(y)));
+ const left=Math.max(0,sx-2),top=Math.max(0,sy-2),w=Math.min(5,c.width-left),h=Math.min(5,c.height-top),d=ctx.getImageData(left,top,w,h).data;
+ let rr=[],gg=[],bb=[];for(let i=0;i<d.length;i+=4){rr.push(d[i]);gg.push(d[i+1]);bb.push(d[i+2])}const mid=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)],sample=[mid(rr),mid(gg),mid(bb)];
+ let best=null,dist=Infinity;for(const color of colors){const q=rgb(color.hex),v=(sample[0]-q[0])**2+(sample[1]-q[1])**2+(sample[2]-q[2])**2;if(v<dist){dist=v;best=color}}
+ return {color:best,distance:Math.sqrt(dist)};
+}
+function pointFromEvent(e){const c=$("sampleCanvas"),r=c.getBoundingClientRect();return {x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height}}
+function finishCalibratedRow(){
+ const [a,b]=calibrationPoints,n=Math.max(1,Math.min(500,+$("halfCols").value||1));sampledCodes=[];
+ for(let i=0;i<n;i++){const t=n===1?0:i/(n-1),x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;sampledCodes.push(sampleAt(x,y).color.code)}
+ $("sequence").value=sampledCodes.join(",");index=0;renderSequence();
+ $("sampleStatus").textContent="نمونه‌برداری "+n+" خانه انجام شد. اگر خانه‌ها دقیقاً روی یک خط نیستند یا رنگی اشتباه است، نقاط ابتدا و انتها را دوباره انتخاب کن؛ نتیجه را قبل از شروع بررسی کن.";
+ calibrationPoints=[];const c=$("sampleCanvas");c.dataset.calibrating="no";
 }
 $("sampleCanvas")?.addEventListener("click",e=>{
- const c=$("sampleCanvas"),rect=c.getBoundingClientRect(),x=(e.clientX-rect.left)*c.width/rect.width,y=(e.clientY-rect.top)*c.height/rect.height;
- const found=sampleAt(x,y);if(!found){$("sampleStatus").textContent="ابتدا رنگ‌ها را تعریف کن.";return}
- sampledCodes.push(found.code);$("sequence").value=sampledCodes.join(",");index=0;renderSequence();$("sampleStatus").textContent="خانه "+sampledCodes.length+": "+found.name+" ثبت شد. برای خانه بعدی روی مرکز آن بزن.";
+ if(!sampleImageReady){$("sampleStatus").textContent="ابتدا دکمه آماده‌سازی تصویر را بزن و صبر کن تا تصویر ظاهر شود.";return}
+ const p=pointFromEvent(e);calibrationPoints.push(p);
+ if(calibrationPoints.length===1){$("sampleStatus").textContent="نقطه اول ثبت شد. حالا روی مرکز آخرین خانه در همان ردیف بزن."}
+ else finishCalibratedRow();
 });
-$("beginSampling").onclick=()=>{if(!state.image){$("sampleStatus").textContent="ابتدا عکس نقشه را ذخیره کن.";return}sampledCodes=[];$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="در حال آماده‌کردن تصویر…";drawSampleImage();};
-$("undoSample").onclick=()=>{sampledCodes.pop();$("sequence").value=sampledCodes.join(",");index=0;renderSequence();$("sampleStatus").textContent="آخرین خانه حذف شد."};
-$("clearSamples").onclick=()=>{sampledCodes=[];$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="توالی نمونه‌برداری پاک شد."};
+$("beginSampling").onclick=()=>{if(!state.image){$("sampleStatus").textContent="ابتدا عکس نقشه را در بخش نقشه ذخیره کن.";return}sampledCodes=[];calibrationPoints=[];sampleImageReady=false;$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="در حال آماده‌کردن تصویر…";drawSampleImage()};
+$("undoSample").onclick=()=>{if(sampledCodes.length){sampledCodes.pop();$("sequence").value=sampledCodes.join(",");renderSequence();$("sampleStatus").textContent="آخرین خانه از توالی حذف شد."}else $("sampleStatus").textContent="هنوز توالی‌ای برای حذف وجود ندارد."};
+$("clearSamples").onclick=()=>{sampledCodes=[];calibrationPoints=[];$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="توالی پاک شد."};
 
 function loadVoices(){if(!("speechSynthesis"in window)){$("voiceStatus").textContent="مرورگر این دستگاه قابلیت پخش گفتار را ندارد.";return}const list=speechSynthesis.getVoices(),sel=$("voiceSelect"),old=sel.value;sel.innerHTML='<option value="">انتخاب خودکار صدای دستگاه</option>';list.forEach(v=>{const o=document.createElement("option");o.value=v.name;o.textContent=v.name+" ("+v.lang+")";sel.append(o)});const fa=list.find(v=>/^fa([_-]|$)/i.test(v.lang));if(old&&list.some(v=>v.name===old))sel.value=old;else if(fa)sel.value=fa.name;$("voiceStatus").textContent=list.length?(fa?"صدای فارسی دستگاه آماده است.":"صدای فارسی پیدا نشد؛ صدای پیش‌فرض دستگاه امتحان می‌شود."):"فهرست صداها هنوز بارگذاری نشده؛ دوباره آزمایش کن."}
 if("speechSynthesis"in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
