@@ -80,17 +80,43 @@ function fullSequence(){let a=firstHalf();return $("readMode").value==="mirror"?
 function colorByCode(code){return colors.find(c=>c.code===code)||{name:"رنگ تعریف‌نشده "+code,hex:"#999999"}}
 function persistReader(){try{state.row=+$("rowNo").value||1;state.sequence=$("sequence").value;state.readMode=$("readMode").value;state.colors=colors;state.index=index;state.groupMode=$("groupMode")?.value||"off";state.groupSize=+$("groupSize")?.value||4;localStorage.setItem("naqshkhan-state",JSON.stringify(state));if(state.image)saveMapRecord().catch(()=>{})}catch(e){notify("فضای ذخیره‌سازی کافی نیست؛ تصویر کوچک‌تری انتخاب کن.")}}
 function renderSequence(){let a=fullSequence();$("sequencePreview").innerHTML="";a.forEach((code,i)=>{let c=colorByCode(code),d=document.createElement("button");d.type="button";d.className="cell"+(i===index?" active-cell":"");d.style.background=c.hex;d.dataset.cellIndex=String(i);d.title="خانه "+(i+1)+": "+c.name+"؛ برای اصلاح لمس کن";d.setAttribute("aria-label","خانه "+(i+1)+"، "+c.name+"، شماره "+c.code+"؛ ویرایش");$("sequencePreview").append(d)});if(index>=a.length)index=Math.max(0,a.length-1);showCurrent();persistReader()}
+let selectedCellIndex=null,sequenceUndoStack=[];
+function renderCellEditor(){
+ const box=$("cellEditor"),palette=$("cellPalette"),undo=$("undoCellEdit");
+ if(!box||!palette||!undo)return;
+ palette.innerHTML="";
+ if(selectedCellIndex===null){box.classList.add("hidden");undo.disabled=!sequenceUndoStack.length;return}
+ const current=fullSequence()[selectedCellIndex];
+ box.classList.remove("hidden");
+ $("cellEditorTitle").textContent="اصلاح خانه "+(selectedCellIndex+1)+" · رنگ فعلی: "+colorByCode(current).name;
+ colors.forEach(c=>{
+  const b=document.createElement("button");b.type="button";b.className="palette-color"+(c.code===current?" selected":"");
+  b.style.setProperty("--swatch",c.hex);b.textContent=c.name+" ("+c.code+")";
+  b.setAttribute("aria-label","انتخاب رنگ "+c.name+" شماره "+c.code);
+  b.onclick=()=>applyCellColor(c.code);palette.append(b);
+ });
+ undo.disabled=!sequenceUndoStack.length;
+}
+function applyCellColor(code){
+ if(selectedCellIndex===null)return;
+ const first=firstHalf(),n=first.length,mirror=$("readMode").value==="mirror",offset=selectedCellIndex-n;
+ const target=mirror&&offset>=0?n-1-offset-(n%2?1:0):selectedCellIndex;
+ if(target<0||target>=n)return;
+ if(first[target]===code){renderCellEditor();return}
+ sequenceUndoStack.push({sequence:$("sequence").value,index:index});
+ if(sequenceUndoStack.length>30)sequenceUndoStack.shift();
+ first[target]=code;$("sequence").value=first.join(",");index=selectedCellIndex;
+ renderSequence();renderCellEditor();
+ $("currentColor").textContent="خانه "+(selectedCellIndex+1)+" اصلاح شد: "+colorByCode(code).name;
+}
 $("sequencePreview").addEventListener("click",e=>{
  const cell=e.target.closest("[data-cell-index]");if(!cell)return;
- const fullIndex=+cell.dataset.cellIndex,all=fullSequence(),oldCode=all[fullIndex],known=colors.map(c=>c.code+" = "+c.name).join("، ");
- const entered=prompt("شماره رنگ جایگزین را وارد کن. رنگ‌های موجود: "+known,oldCode);
- if(entered===null)return;const code=entered.trim(),chosen=colors.find(c=>c.code===code);
- if(!chosen){alert("این شماره رنگ در فهرست تعریف نشده است. ابتدا رنگ را در بخش تعریف رنگ‌ها اضافه کن.");return}
- const first=firstHalf(),mirror=$("readMode").value==="mirror",offset=fullIndex-first.length;
- const target=mirror&&offset>=0?first.length-1-offset-(first.length%2?1:0):fullIndex;
- if(target<0||target>=first.length){alert("این خانه قابل ویرایش نیست.");return}
- first[target]=code;$("sequence").value=first.join(",");index=fullIndex;renderSequence();
- $("currentColor").textContent="رنگ خانه "+(fullIndex+1)+" اصلاح شد: "+chosen.name+" · شماره "+chosen.code;
+ selectedCellIndex=+cell.dataset.cellIndex;index=selectedCellIndex;renderSequence();renderCellEditor();
+});
+$("undoCellEdit").addEventListener("click",()=>{
+ const previous=sequenceUndoStack.pop();if(!previous)return;
+ $("sequence").value=previous.sequence;index=previous.index;renderSequence();renderCellEditor();
+ $("currentColor").textContent="آخرین اصلاح رنگ بازگردانده شد.";
 });
 function updateReaderMap(){let box=$("readerMap"),img=$("readerMapImage");if(!state.image){box.classList.add("hidden");return}if(img.dataset.loaded!=="yes"){img.src=state.image;img.dataset.loaded="yes"}box.classList.remove("hidden");let rows=Math.max(1,+state.rows||300),row=Math.min(rows,Math.max(1,+$("rowNo").value||1)),total=Math.max(1,fullSequence().length),cell=Math.min(total-1,Math.max(0,index));let band=$("rowBand"),marker=$("cellMarker");band.style.top=((row-1)/rows*100)+"%";band.style.height=(100/rows)+"%";let fromRight=$("direction").value!=="ltr";let cellWidth=100/total;marker.style.width=cellWidth+"%";marker.style.left=(fromRight?(100-(cell+1)*cellWidth):(cell*cellWidth))+"%";marker.style.top=((row-1)/rows*100)+"%";marker.style.height=(100/rows)+"%"}
 function rowIsCompleted(row){return (state.completedRows||[]).includes(+row)}
