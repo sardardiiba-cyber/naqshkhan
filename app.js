@@ -460,6 +460,7 @@ $("nextRow").onclick=()=>{stop();$("rowNo").value=Math.min(Math.max(1,+$("rows")
 
 function rgb(hex){let h=hex.replace("#","");return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]}
 function hexOf(r,g,b){return "#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("")}
+function rgbArrayToLab(values){const linear=values.map(v=>{v=v/255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)}),r=linear[0],g=linear[1],b=linear[2],x=(r*.4124+g*.3576+b*.1805)/.95047,y=r*.2126+g*.7152+b*.0722,z=(r*.0193+g*.1192+b*.9505)/1.08883,f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116,fx=f(x),fy=f(y),fz=f(z);return [116*fy-16,500*(fx-fy),200*(fy-fz)]}
 
 // تشخیص کمکی رنگ یک ردیف با کالیبراسیون دو سر ردیف؛ بدون فرض اندازه ثابت تصویر
 let sampledCodes=[],calibrationPoints=[],sampleImageReady=false,sampleGeometry=[],sampleQuality=[],resampleTargetIndex=null,sampleFocusPoint=null,gridSamplingPending=false;
@@ -471,7 +472,7 @@ function drawCalibrationMarkers(){
  const c=$("sampleCanvas");if(!c||!sampleImageReady)return;const ctx=c.getContext("2d"),r=Math.max(7,Math.min(c.width,c.height)*.012);
  if(sampleGeometry.length){
   ctx.save();ctx.beginPath();sampleGeometry.forEach((g,i)=>{if(i===0)ctx.moveTo(g.x,g.y);else ctx.lineTo(g.x,g.y)});ctx.strokeStyle="rgba(34,116,82,.85)";ctx.lineWidth=Math.max(2,r*.28);ctx.setLineDash([r*.8,r*.55]);ctx.stroke();ctx.setLineDash([]);
-  sampleGeometry.forEach((g,i)=>{const q=sampleQuality[i],bad=!q||q.distance>68||q.margin<12;ctx.beginPath();ctx.arc(g.x,g.y,Math.max(3,r*.48),0,Math.PI*2);ctx.fillStyle=bad?"#e34b3f":"#2d9c67";ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle="#fff";ctx.stroke();if(sampleGeometry.length<=60||i%5===0){ctx.fillStyle="#fff";ctx.font="bold "+Math.max(10,r*.9)+"px sans-serif";ctx.fillText(String(i+1),g.x+r*.55,g.y-r*.5)}});ctx.restore();
+  sampleGeometry.forEach((g,i)=>{const q=sampleQuality[i],bad=!q||q.distance>30||q.margin<8;ctx.beginPath();ctx.arc(g.x,g.y,Math.max(3,r*.48),0,Math.PI*2);ctx.fillStyle=bad?"#e34b3f":"#2d9c67";ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle="#fff";ctx.stroke();if(sampleGeometry.length<=60||i%5===0){ctx.fillStyle="#fff";ctx.font="bold "+Math.max(10,r*.9)+"px sans-serif";ctx.fillText(String(i+1),g.x+r*.55,g.y-r*.5)}});ctx.restore();
  }
  calibrationPoints.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle="#e33f32";ctx.fill();ctx.lineWidth=Math.max(2,r*.25);ctx.strokeStyle="#fff";ctx.stroke();ctx.fillStyle="#fff";ctx.font="bold "+Math.max(12,r*1.3)+"px sans-serif";ctx.fillText(String(i+1),p.x+r+2,p.y-r-2)});
  if(sampleFocusPoint){ctx.beginPath();ctx.arc(sampleFocusPoint.x,sampleFocusPoint.y,r*1.35,0,Math.PI*2);ctx.strokeStyle="#ffb52e";ctx.lineWidth=Math.max(3,r*.4);ctx.stroke();ctx.fillStyle="#ffb52e";ctx.font="bold "+Math.max(13,r*1.4)+"px sans-serif";ctx.fillText("نمونه",sampleFocusPoint.x+r*1.5,sampleFocusPoint.y-r*1.2)}
@@ -486,18 +487,19 @@ function sampleAt(x,y,spacing=12,nx=0,ny=1){
   const left=Math.max(0,sx-radius),top=Math.max(0,sy-radius),w=Math.min(radius*2+1,c.width-left),h=Math.min(radius*2+1,c.height-top),d=ctx.getImageData(left,top,w,h).data;
   for(let i=0;i<d.length;i+=4){rr.push(d[i]);gg.push(d[i+1]);bb.push(d[i+2])}
  }
- const mid=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)],sample=[mid(rr),mid(gg),mid(bb)];
- let best=null,dist=Infinity,second=Infinity;for(const color of colors){const q=rgb(color.hex),v=(sample[0]-q[0])**2+(sample[1]-q[1])**2+(sample[2]-q[2])**2;if(v<dist){second=dist;dist=v;best=color}else if(v<second)second=v}
+ const mid=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)],sample=[mid(rr),mid(gg),mid(bb)],sampleLab=rgbArrayToLab(sample);
+ // CIE Lab (D65) distance better follows perceived color difference than raw RGB distance.
+ let best=null,dist=Infinity,second=Infinity;for(const color of colors){const q=rgbArrayToLab(rgb(color.hex)),v=(sampleLab[0]-q[0])**2+(sampleLab[1]-q[1])**2+(sampleLab[2]-q[2])**2;if(v<dist){second=dist;dist=v;best=color}else if(v<second)second=v}
  const distance=Math.sqrt(dist),secondDistance=Math.sqrt(second),margin=Number.isFinite(secondDistance)?secondDistance-distance:999;
- return {color:best,distance,secondDistance,margin,sample};
+ return {color:best,distance,secondDistance,margin,sample,sampleLab,metric:"CIE76"};
 }
 function renderSampleReview(){
  const summary=$("sampleReviewSummary"),list=$("sampleReviewList");if(!summary||!list)return;
  if(!sampledCodes.length){summary.textContent="هنوز نمونه‌ای ثبت نشده است.";list.innerHTML="";return}
- const bad=[];sampleQuality.forEach((q,i)=>{if(!q||q.distance>68||q.margin<12)bad.push(i)});
- summary.textContent="تعداد خانه‌ها: "+sampledCodes.length+" · نیازمند بازبینی: "+bad.length+" · سبز: اطمینان بهتر، قرمز: اطمینان کمتر (تقریبی)";
+ const bad=[];sampleQuality.forEach((q,i)=>{if(!q||q.distance>30||q.margin<8)bad.push(i)});
+ summary.textContent="تعداد خانه‌ها: "+sampledCodes.length+" · نیازمند بازبینی: "+bad.length+" · سبز: اختلاف ادراکی رنگ کمتر، قرمز: اطمینان کمتر بر پایه Lab ΔE76 (تقریبی)";
  const show=bad.length?bad.slice(0,60):sampledCodes.map((_,i)=>i).slice(0,30);list.innerHTML="";
- show.forEach(i=>{const b=document.createElement("button");b.type="button";b.className="sample-review-cell"+((!sampleQuality[i]||sampleQuality[i].distance>68||sampleQuality[i].margin<12)?" needs-review":"");b.textContent="خانه "+(i+1)+" · "+colorByCode(sampledCodes[i]).name;b.dataset.sampleIndex=String(i);b.onclick=()=>{selectedCellIndex=i;index=i;renderSequence();renderCellEditor();$("sampleStatus").textContent="خانه "+(i+1)+" انتخاب شد؛ می‌توانی رنگ یا محل نمونه‌برداری را اصلاح کنی."};list.append(b)});
+ show.forEach(i=>{const b=document.createElement("button");b.type="button";b.className="sample-review-cell"+((!sampleQuality[i]||sampleQuality[i].distance>30||sampleQuality[i].margin<8)?" needs-review":"");b.textContent="خانه "+(i+1)+" · "+colorByCode(sampledCodes[i]).name;b.dataset.sampleIndex=String(i);b.onclick=()=>{selectedCellIndex=i;index=i;renderSequence();renderCellEditor();$("sampleStatus").textContent="خانه "+(i+1)+" انتخاب شد؛ می‌توانی رنگ یا محل نمونه‌برداری را اصلاح کنی."};list.append(b)});
  if(bad.length>60){const note=document.createElement("small");note.textContent="فقط ۶۰ خانه اولِ نیازمند بازبینی نمایش داده شده‌اند؛ سایر خانه‌ها را از توالی رنگی انتخاب کن.";list.append(note)}
 }
 function pointFromEvent(e){const c=$("sampleCanvas"),r=c.getBoundingClientRect();return {x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height}}
@@ -509,10 +511,10 @@ function finishCalibratedRow(){
   const t=n===1?0:i/(n-1),u=1-t,x=u*u*a.x+2*u*t*control.x+t*t*b.x,y=u*u*a.y+2*u*t*control.y+t*t*b.y;
   const dx=2*u*(control.x-a.x)+2*t*(b.x-control.x),dy=2*u*(control.y-a.y)+2*t*(b.y-control.y),len=Math.hypot(dx,dy)||1;
   const spacing=Math.max(4,len/Math.max(1,n-1)),nx=-dy/len,ny=dx/len;
-  const hit=sampleAt(x,y,spacing,nx,ny);sampledCodes.push(hit.color.code);sampleGeometry.push({x,y,spacing,nx,ny});sampleQuality.push({distance:hit.distance,margin:hit.margin,sample:hit.sample});if(hit.distance>68||hit.margin<12)uncertain.push(i+1);
+  const hit=sampleAt(x,y,spacing,nx,ny);sampledCodes.push(hit.color.code);sampleGeometry.push({x,y,spacing,nx,ny});sampleQuality.push({distance:hit.distance,margin:hit.margin,sample:hit.sample});if(hit.distance>30||hit.margin<8)uncertain.push(i+1);
  }
  $("sequence").value=sampledCodes.join(",");index=0;renderSequence();renderSampleReview();
- $("sampleStatus").textContent="نمونه‌برداری چندناحیه‌ای "+n+" خانه انجام شد. "+(uncertain.length?"خانه‌های مشکوک: "+uncertain.slice(0,30).join("، ")+(uncertain.length>30?" و "+(uncertain.length-30)+" مورد دیگر":"")+". رنگ این خانه‌ها را دستی بررسی کن.":"فاصله رنگ‌ها مناسب بود؛ با این حال نتیجه را با تصویر مقایسه کن.")+" آستانه مشکوک بودن تقریبی است و به نور عکس وابسته است.";
+ $("sampleStatus").textContent="نمونه‌برداری چندناحیه‌ای "+n+" خانه انجام شد. "+(uncertain.length?"خانه‌های مشکوک: "+uncertain.slice(0,30).join("، ")+(uncertain.length>30?" و "+(uncertain.length-30)+" مورد دیگر":"")+". رنگ این خانه‌ها را دستی بررسی کن.":"فاصله رنگ‌ها مناسب بود؛ با این حال نتیجه را با تصویر مقایسه کن.")+" فاصله رنگ با معیار تقریبی Lab ΔE76 محاسبه شده و آستانه آن به نور عکس، کیفیت دوربین و رنگ نخ وابسته است.";
  calibrationPoints=[];drawSampleImage();
 }
 $("sampleCanvas")?.addEventListener("click",e=>{
@@ -555,7 +557,7 @@ function finishGridCalibratedRow(){
   const hit=sampleAt(p.x,p.y,spacing,nx,ny);
   sampledCodes.push(hit.color.code);sampleGeometry.push({x:p.x,y:p.y,spacing,nx,ny,u,v});
   sampleQuality.push({distance:hit.distance,margin:hit.margin,sample:hit.sample});
-  if(hit.distance>68||hit.margin<12)uncertain.push(i+1);
+  if(hit.distance>30||hit.margin<8)uncertain.push(i+1);
  }
  $("sequence").value=sampledCodes.join(",");index=0;selectedCellIndex=null;resampleTargetIndex=null;renderSequence();renderSampleReview();drawCalibrationMarkers();
  $("sampleStatus").textContent="تشخیص شبکه‌ای ردیف "+row+" با استفاده از "+n+" مرکز خانه انجام شد. "+(mirror?"نیمه اول برای قرینه‌سازی ثبت شد. ":"")+" "+(uncertain.length?"خانه‌های مشکوک: "+uncertain.slice(0,30).join("، ")+(uncertain.length>30?" و "+(uncertain.length-30)+" مورد دیگر":"")+".":"فاصله رنگ‌های نمونه‌برداری‌شده مناسب بود؛ نتیجه را با تصویر مقایسه کن.")+" این روش از شبکه دستی/اصلاح‌شده استفاده می‌کند و تشخیص هوشمند رنگ نخ نیست.";
