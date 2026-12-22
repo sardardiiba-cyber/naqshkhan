@@ -106,23 +106,20 @@ function speakTest(){
 }
 $("testVoice").onclick=async()=>{let code=colors[0]?.code;if(code){try{let clip=await getColorAudio(code);if(clip){let a=new Audio(URL.createObjectURL(clip));a.onended=()=>URL.revokeObjectURL(a.src);await a.play();$("voiceStatus").textContent="صدای اختصاصی رنگ "+colors[0].name+" پخش شد.";return}}catch(e){}}speakTest()};
 $("sequence").oninput=()=>{index=0;renderSequence()};$("readMode").onchange=()=>{index=0;renderSequence()};$("rowNo").onchange=()=>{state.row=+$("rowNo").value;persistReader();showCurrent()};$("direction").onchange=()=>{state.direction=$("direction").value;persistReader();updateReaderMap()};renderSequence();
-let listening=false,recognitionStarting=false,restartRecognition=false,lastCommandAt=0;
+let listening=false,recognitionStarting=false;
 function commandMatches(text){
- const t=text.replace(/[،,.؛؟!]/g," ").replace(/\\s+/g," ").trim();
- const nextWord=($("nextWord").value||"بعدی").trim();
- const patterns=[
-  {type:"nextRow",re:/ردیف\\s*(بعدی|جلو|بعد)/g},
-  {type:"prevRow",re:/ردیف\\s*(قبلی|قبل)/g},
-  {type:"next",re:new RegExp("(?:"+nextWord.replace(/[.*+?^${}()|[\\]\\\\]/g,"\\\\function command(word){let w=word.trim().toLowerCase();if(w.includes(($("nextWord").value||"بعدی").toLowerCase()))$("next").click();else if(w.includes("قبلی"))$("prev").click();else if(w.includes("تکرار")||w.includes("دوباره"))$("repeat").click();else if(w.includes("توقف")||w.includes("صبر"))$("pause").click();else if(w.includes("ادامه"))$("start").click()}
-$("listen").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){alert("تشخیص گفتار در این مرورگر پشتیبانی نمی‌شود.");return}recognition=new SR();recognition.lang="fa-IR";recognition.continuous=true;recognition.interimResults=false;recognition.onresult=e=>command(e.results[e.results.length-1][0].transcript);recognition.start();$("listen").textContent="میکروفون فعال است"};
-$("stopListen").onclick=()=>{if(recognition)recognition.stop();$("listen").textContent="فعال‌سازی میکروفون"};")+"|خانه\\s*بعدی|جلوتر)","g")},
-  {type:"prev",re:/(?:خانه\\s*قبلی|برگرد|یک\\s*خانه\\s*عقب)/g},
-  {type:"repeat",re:/(?:تکرار|دوباره|همین\\s*خانه)/g},
-  {type:"pause",re:/(?:توقف|ایست|صبر\\s*کن|مکث)/g},
-  {type:"resume",re:/(?:ادامه|شروع\\s*کن|راه\\s*بیفت)/g}
- ];
+ const t=text.replace(/[،,.؛؟!]/g," ").replace(/\s+/g," ").trim();
  const hits=[];
- for(const p of patterns){p.re.lastIndex=0;let m;while((m=p.re.exec(t))!==null)hits.push({type:p.type,index:m.index,length:m[0].length})}
+ const add=(type,re)=>{let m;re.lastIndex=0;while((m=re.exec(t))!==null)hits.push({type,index:m.index,length:m[0].length})};
+ add("nextRow",/ردیف\s*(بعدی|جلو|بعد)/g);
+ add("prevRow",/ردیف\s*(قبلی|قبل)/g);
+ add("prev",/(?:خانه\s*قبلی|برگرد|یک\s*خانه\s*عقب)/g);
+ add("repeat",/(?:تکرار|دوباره|همین\s*خانه)/g);
+ add("pause",/(?:توقف|ایست|صبر\s*کن|مکث)/g);
+ add("resume",/(?:ادامه|شروع\s*کن|راه\s*بیفت)/g);
+ add("next",/(?:خانه\s*بعدی|جلوتر)/g);
+ const nextWord=($( "nextWord").value||"بعدی").trim();
+ if(nextWord){let at=0,pos;while((pos=t.indexOf(nextWord,at))!==-1){hits.push({type:"next",index:pos,length:nextWord.length});at=pos+nextWord.length}}
  hits.sort((x,y)=>x.index-y.index);
  return hits.filter((h,i)=>!hits.slice(0,i).some(prev=>h.index<prev.index+prev.length));
 }
