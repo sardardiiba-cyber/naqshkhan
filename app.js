@@ -108,7 +108,7 @@ function loadSelectedImage(e){
  if(!f.type.startsWith("image/")){notify("لطفاً یک فایل تصویری انتخاب کن.");return}
  const loadToken=++imageLoadToken,mapId=state.mapId,pendingSave=flushMapPersistence();
  $("saveMap").disabled=true;
- pendingSave.catch(()=>notify("ذخیره تغییرات قبلی کامل نشد؛ نقشه فعلی را بررسی کن.")).then(()=>{
+ pendingSave.then(()=>{
   if(loadToken!==imageLoadToken||state.mapId!==mapId)return;
   let imageUrl;
   try{imageUrl=URL.createObjectURL(f)}catch(err){$("saveMap").disabled=!sourceImage;notify("بازکردن فایل تصویری ممکن نشد.");return}
@@ -129,7 +129,7 @@ function loadSelectedImage(e){
    if(loadToken===imageLoadToken&&state.mapId===mapId){$("saveMap").disabled=!sourceImage;notify("خواندن تصویر ممکن نشد؛ یک عکس دیگر انتخاب کن.")}
   };
   image.src=imageUrl;
- });
+ },()=>{if(loadToken===imageLoadToken&&state.mapId===mapId){$("saveMap").disabled=!sourceImage;notify("به‌دلیل ناموفق بودن ذخیره تغییرات قبلی، تصویر جدید بارگذاری نشد تا اطلاعات نقشه از دست نرود.")}});
 }
 $("openCamera").onclick=()=>$("cameraFile").click();$("openGallery").onclick=()=>$("file").click();$("file").onchange=loadSelectedImage;$("cameraFile").onchange=loadSelectedImage;
 
