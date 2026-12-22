@@ -79,7 +79,19 @@ function firstHalf(){return $("sequence").value.split(",").map(x=>x.trim()).filt
 function fullSequence(){let a=firstHalf();return $("readMode").value==="mirror"?a.concat([...a].reverse().slice(a.length%2?1:0)):a}
 function colorByCode(code){return colors.find(c=>c.code===code)||{name:"رنگ تعریف‌نشده "+code,hex:"#999999"}}
 function persistReader(){try{state.row=+$("rowNo").value||1;state.sequence=$("sequence").value;state.readMode=$("readMode").value;state.colors=colors;state.index=index;state.groupMode=$("groupMode")?.value||"off";state.groupSize=+$("groupSize")?.value||4;localStorage.setItem("naqshkhan-state",JSON.stringify(state));if(state.image)saveMapRecord().catch(()=>{})}catch(e){notify("فضای ذخیره‌سازی کافی نیست؛ تصویر کوچک‌تری انتخاب کن.")}}
-function renderSequence(){let a=fullSequence();$("sequencePreview").innerHTML="";a.forEach((code,i)=>{let c=colorByCode(code),d=document.createElement("span");d.className="cell"+(i===index?" active-cell":"");d.style.background=c.hex;d.title="خانه "+(i+1)+": "+c.name;$("sequencePreview").append(d)});if(index>=a.length)index=Math.max(0,a.length-1);showCurrent();persistReader()}
+function renderSequence(){let a=fullSequence();$("sequencePreview").innerHTML="";a.forEach((code,i)=>{let c=colorByCode(code),d=document.createElement("button");d.type="button";d.className="cell"+(i===index?" active-cell":"");d.style.background=c.hex;d.dataset.cellIndex=String(i);d.title="خانه "+(i+1)+": "+c.name+"؛ برای اصلاح لمس کن";d.setAttribute("aria-label","خانه "+(i+1)+"، "+c.name+"، شماره "+c.code+"؛ ویرایش");$("sequencePreview").append(d)});if(index>=a.length)index=Math.max(0,a.length-1);showCurrent();persistReader()}
+$("sequencePreview").addEventListener("click",e=>{
+ const cell=e.target.closest("[data-cell-index]");if(!cell)return;
+ const fullIndex=+cell.dataset.cellIndex,all=fullSequence(),oldCode=all[fullIndex],known=colors.map(c=>c.code+" = "+c.name).join("، ");
+ const entered=prompt("شماره رنگ جایگزین را وارد کن. رنگ‌های موجود: "+known,oldCode);
+ if(entered===null)return;const code=entered.trim(),chosen=colors.find(c=>c.code===code);
+ if(!chosen){alert("این شماره رنگ در فهرست تعریف نشده است. ابتدا رنگ را در بخش تعریف رنگ‌ها اضافه کن.");return}
+ const first=firstHalf(),mirror=$("readMode").value==="mirror",offset=fullIndex-first.length;
+ const target=mirror&&offset>=0?first.length-1-offset-(first.length%2?1:0):fullIndex;
+ if(target<0||target>=first.length){alert("این خانه قابل ویرایش نیست.");return}
+ first[target]=code;$("sequence").value=first.join(",");index=fullIndex;renderSequence();
+ $("currentColor").textContent="رنگ خانه "+(fullIndex+1)+" اصلاح شد: "+chosen.name+" · شماره "+chosen.code;
+});
 function updateReaderMap(){let box=$("readerMap"),img=$("readerMapImage");if(!state.image){box.classList.add("hidden");return}if(img.dataset.loaded!=="yes"){img.src=state.image;img.dataset.loaded="yes"}box.classList.remove("hidden");let rows=Math.max(1,+state.rows||300),row=Math.min(rows,Math.max(1,+$("rowNo").value||1)),total=Math.max(1,fullSequence().length),cell=Math.min(total-1,Math.max(0,index));let band=$("rowBand"),marker=$("cellMarker");band.style.top=((row-1)/rows*100)+"%";band.style.height=(100/rows)+"%";let fromRight=$("direction").value!=="ltr";let cellWidth=100/total;marker.style.width=cellWidth+"%";marker.style.left=(fromRight?(100-(cell+1)*cellWidth):(cell*cellWidth))+"%";marker.style.top=((row-1)/rows*100)+"%";marker.style.height=(100/rows)+"%"}
 function rowIsCompleted(row){return (state.completedRows||[]).includes(+row)}
 function updateRowProgress(){const total=Math.max(1,+$("rows").value||state.rows||1),done=(state.completedRows||[]).filter(n=>n>=1&&n<=total).length,row=+$("rowNo").value||1;$("rowProgress").textContent="ردیف‌های تکمیل‌شده: "+done+" از "+total+" · ردیف فعلی: "+row+ (rowIsCompleted(row)?" · تکمیل‌شده":" · در حال کار");$("markRowDone").textContent=rowIsCompleted(row)?"لغو تکمیل این ردیف":"علامت‌گذاری ردیف به‌عنوان تکمیل‌شده";$("markRowDone").classList.toggle("completed",rowIsCompleted(row))}
