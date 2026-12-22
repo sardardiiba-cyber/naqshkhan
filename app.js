@@ -165,7 +165,7 @@ function initGridTool(){
  box.classList.remove("hidden");
  if(gridImageSource!==state.image){
   gridImageSource=state.image;gridImage=new Image();
-  gridImage.onload=()=>drawGridOverlay();
+  gridImage.onload=()=>{drawGridOverlay();updateGridAnalysisUi()};
   gridImage.onerror=()=>{$("gridStatus").textContent="تصویر شبکه باز نشد؛ نقشه را دوباره ذخیره کن."};
   gridImage.src=state.image;
  }else drawGridOverlay();
@@ -196,6 +196,7 @@ function drawGridOverlay(){
   ctx.lineWidth=Math.max(2,radius*.2);ctx.strokeStyle="#fff";ctx.stroke();
   ctx.fillStyle="#fff";ctx.font="bold "+Math.max(13,radius*1.1)+"px sans-serif";ctx.fillText(String(i+1),p.x+radius*.8,p.y-radius*.8);
  });
+ updateGridAnalysisUi();
 }
 function persistGridCalibration(){
  state.gridCorners=gridCorners.map(p=>({x:p.x,y:p.y}));state.gridRowOffsets=[...gridRowOffsets];state.gridColOffsets=[...gridColOffsets];
@@ -230,10 +231,13 @@ $("gridCanvas").addEventListener("click",e=>{
   $("gridStatus").textContent="شبکه پیشنهادی رسم و ذخیره شد: "+(+ $("rows").value||state.rows)+" ردیف و "+gridColumnCount()+" ستون. خطوط را با نقشه مقایسه کن؛ این خطوط تخمینی‌اند.";
  }
 });
-["rows","halfCols"].forEach(id=>$(id).addEventListener("change",()=>{
- if(gridCorners.length===4){persistGridCalibration();drawGridOverlay();$("gridStatus").textContent="پیش‌نمایش شبکه با تعداد جدید خانه‌ها به‌روزرسانی شد."}
-}));
-$("readMode").addEventListener("change",()=>{if(gridCorners.length===4){drawGridOverlay();$("gridStatus").textContent="تعداد ستون‌های پیشنهادی با حالت قرینه‌سازی به‌روزرسانی شد."}});
+$("rows").addEventListener("change",()=>{
+ if(gridCorners.length===4){gridRowOffsets=[];gridAnalysisStats=null;persistGridCalibration();drawGridOverlay();$("gridStatus").textContent="تعداد ردیف تغییر کرد؛ خطوط افقی به حالت اولیه برگشتند. در صورت نیاز تحلیل را دوباره اجرا کن."}
+});
+$("halfCols").addEventListener("change",()=>{
+ if(gridCorners.length===4){gridColOffsets=[];gridAnalysisStats=null;persistGridCalibration();drawGridOverlay();$("gridStatus").textContent="تعداد خانه‌ها تغییر کرد؛ خطوط عمودی به حالت اولیه برگشتند. در صورت نیاز تحلیل را دوباره اجرا کن."}
+});
+$("readMode").addEventListener("change",()=>{if(gridCorners.length===4){gridColOffsets=[];gridAnalysisStats=null;persistGridCalibration();drawGridOverlay();$("gridStatus").textContent="حالت قرینه‌سازی تغییر کرد؛ خطوط عمودی به حالت اولیه برگشتند."}});
 
 function firstHalf(){return $("sequence").value.split(",").map(x=>x.trim()).filter(Boolean)}
 function fullSequence(){let a=firstHalf();return $("readMode").value==="mirror"?a.concat([...a].reverse().slice(a.length%2?1:0)):a}
