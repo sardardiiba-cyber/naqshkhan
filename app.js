@@ -18,6 +18,32 @@ function colorAudioKey(code,mapId=state.mapId){return String(mapId||"map-legacy"
 async function saveColorAudio(code,blob,mapId=state.mapId){const key=colorAudioKey(code,mapId),db=await audioDB;return new Promise((resolve,reject)=>{const tx=db.transaction("clips","readwrite");tx.objectStore("clips").put({code:key,blob,disabled:false,updated:Date.now(),mapId,colorCode:String(code)});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
 async function getColorAudio(code,mapId=state.mapId){const key=colorAudioKey(code,mapId),db=await audioDB;return new Promise((resolve,reject)=>{const store=db.transaction("clips").objectStore("clips"),r=store.get(key);r.onsuccess=()=>{if(r.result){resolve(r.result.disabled?null:(r.result.blob||null));return}const legacy=store.get(String(code));legacy.onsuccess=()=>resolve(legacy.result?.blob||null);legacy.onerror=()=>reject(legacy.error)};r.onerror=()=>reject(r.error)})}
 async function deleteColorAudio(code,mapId=state.mapId){const key=colorAudioKey(code,mapId),db=await audioDB;return new Promise((resolve,reject)=>{const tx=db.transaction("clips","readwrite");tx.objectStore("clips").put({code:key,mapId,colorCode:String(code),disabled:true,updated:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
+async function renameColorAudio(oldCode,newCode,mapId=state.mapId){
+ oldCode=String(oldCode);newCode=String(newCode);if(oldCode===newCode)return;
+ const db=await audioDB,oldKey=colorAudioKey(oldCode,mapId),newKey=colorAudioKey(newCode,mapId);
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction("clips","readwrite"),store=tx.objectStore("clips");let failure=null;
+  const move=(source,removeOld)=>{
+   if(!source)return;
+   const target=store.get(newKey);
+   target.onsuccess=()=>{
+    if(target.result){failure=Error("برای کد جدید صدای دیگری ذخیره شده است؛ ابتدا صدای آن کد را حذف کن.");try{tx.abort()}catch(e){}return}
+    store.put({...source,code:newKey,mapId,colorCode:newCode,updated:Date.now()});
+    if(removeOld)store.put({code:oldKey,mapId,colorCode:oldCode,disabled:true,updated:Date.now()});
+   };
+   target.onerror=()=>{failure=target.error;try{tx.abort()}catch(e){}};
+  };
+  const old=store.get(oldKey);
+  old.onsuccess=()=>{
+   if(old.result){move(old.result,true);return}
+   const legacy=store.get(oldCode);
+   legacy.onsuccess=()=>{if(legacy.result?.blob)move(legacy.result,false)};
+   legacy.onerror=()=>{failure=legacy.error;try{tx.abort()}catch(e){}};
+  };
+  old.onerror=()=>{failure=old.error;try{tx.abort()}catch(e){}};
+  tx.oncomplete=resolve;tx.onerror=()=>reject(failure||tx.error||Error("انتقال صدای رنگ ناموفق بود"));tx.onabort=()=>reject(failure||tx.error||Error("انتقال صدای رنگ لغو شد"));
+ });
+}
 function renderColors(){
  $("colors").innerHTML="";
  colors.forEach((c,i)=>{
@@ -26,8 +52,8 @@ function renderColors(){
   let ins=d.querySelectorAll('input');ins[0].value=c.hex;ins[1].value=c.name;ins[2].value=c.code;
   ins[0].oninput=()=>{c.hex=ins[0].value;renderSequence()};
   ins[1].onchange=()=>{c.name=ins[1].value;d.querySelector(".audio-state").textContent="عبارت پیشنهادی: "+c.name+"، شماره "+c.code;persistReader()};
-  ins[2].onchange=()=>{const next=ins[2].value.trim();if(!next||colors.some((x,j)=>j!==i&&x.code===next)){ins[2].value=c.code;notify("کد رنگ باید خالی نباشد و با کد رنگ دیگری تکرار نشود.");return}c.code=next;d.querySelector(".audio-state").textContent="عبارت پیشنهادی: "+c.name+"، شماره "+c.code;renderSequence();persistReader()};
-  d.querySelector(".remove-color").onclick=()=>{if(confirm("این رنگ و صدای ذخیره‌شده آن حذف شود؟")){const mapId=state.mapId,code=c.code;deleteColorAudio(code,mapId).catch(()=>notify("حذف صدای این رنگ ذخیره نشد."));colors.splice(i,1);renderColors();renderSequence();persistReader()}};
+  ins[2].onchange=async()=>{const next=ins[2].value.trim(),old=c.code;if(!next||colors.some((x,j)=>j!==i&&x.code===next)){ins[2].value=old;notify("کد رنگ باید خالی نباشد و با کد رنگ دیگری تکرار نشود.");return}if(activeRecorder){ins[2].value=old;notify("هنگام ضبط صدا، کد رنگ را تغییر نده؛ ابتدا ضبط را متوقف کن.");return}try{await renameColorAudio(old,next,state.mapId);c.code=next;d.querySelector(".audio-state").textContent="عبارت پیشنهادی: "+c.name+"، شماره "+c.code;renderSequence();persistReader()}catch(e){ins[2].value=old;notify(e.message||"انتقال صدای رنگ انجام نشد.")}};
+  d.querySelector(".remove-color").onclick=()=>{if(activeRecorder){notify("هنگام ضبط صدا، رنگ را حذف نکن؛ ابتدا ضبط را متوقف کن.");return}if(confirm("این رنگ و صدای ذخیره‌شده آن حذف شود؟")){const mapId=state.mapId,code=c.code;deleteColorAudio(code,mapId).catch(()=>notify("حذف صدای این رنگ ذخیره نشد."));colors.splice(i,1);renderColors();renderSequence();persistReader()}};
   d.querySelector(".record-color").onclick=async()=>{
    const recordingMapId=state.mapId,recordingCode=String(c.code);
    if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){d.querySelector(".audio-state").textContent="ضبط صدا در این مرورگر پشتیبانی نمی‌شود؛ فایل صوتی را بارگذاری کن.";return}
@@ -815,7 +841,7 @@ async function openSavedMap(id){
  try{localStorage.setItem("naqshkhan-state",JSON.stringify(state))}catch(e){notify("نقشه باز شد؛ اما ذخیره سریع وضعیت در مرورگر به‌دلیل کمبود فضا ممکن نشد.")}
  notify("نقشه «"+(state.mapName||"بدون نام")+"» باز شد.");
 }
-$("newMap").onclick=async()=>{await flushMapPersistence();++mapOpenToken;++imageLoadToken;stop();state.mapId="map-"+Date.now().toString(36);state.mapName="";state.image=null;state.row=1;state.sequence="";state.index=0;state.completedRows=[];resetTransientMapTools();$("gridTool").classList.add("hidden");originalImageBlob=null;sourceImage=null;index=0;$("mapName").value="";$("sequence").value="";$("rowNo").value=1;$("empty").classList.remove("hidden");$("imageArea").classList.add("hidden");$("saveMap").disabled=true;renderSequence();refreshMapList();notify("نقشه جدید آماده است؛ تصویر را وارد کن.")};
+$("newMap").onclick=async()=>{await flushMapPersistence();++mapOpenToken;++imageLoadToken;stop();state.mapId="map-"+Date.now().toString(36);state.mapName="";state.image=null;state.originalImageAvailable=false;state.row=1;state.sequence="";state.index=0;state.completedRows=[];resetTransientMapTools();$("gridTool").classList.add("hidden");originalImageBlob=null;sourceImage=null;index=0;$("mapName").value="";$("sequence").value="";$("rowNo").value=1;$("empty").classList.remove("hidden");$("imageArea").classList.add("hidden");$("saveMap").disabled=true;renderSequence();refreshMapList();notify("نقشه جدید آماده است؛ تصویر را وارد کن.")};
 $("mapLibrary").onchange=e=>openSavedMap(e.target.value).catch(()=>notify("بازکردن نقشه ذخیره‌شده ممکن نشد."));
 
 try{let saved=JSON.parse(localStorage.getItem("naqshkhan-state")||"null");if(saved){Object.assign(state,saved);if(!saved.mapId)state.mapId="map-legacy";if(saved.colors){colors=saved.colors;renderColors()}if(saved.sequence)$("sequence").value=saved.sequence;if(saved.readMode)$("readMode").value=saved.readMode;if(saved.direction)$("direction").value=saved.direction;if(saved.index!==undefined)index=saved.index;if(Array.isArray(saved.completedRows))state.completedRows=saved.completedRows;if(saved.groupMode&&$("groupMode"))$("groupMode").value=saved.groupMode;if(saved.groupSize&&$("groupSize"))$("groupSize").value=saved.groupSize;if(saved.groupMode&&$("groupMode"))$("groupMode").value=saved.groupMode;if(saved.groupSize&&$("groupSize"))$("groupSize").value=saved.groupSize;$("rows").value=state.rows;$("halfCols").value=state.halfCols;$("rowNo").value=state.row||1;if(state.image){sourceImage=new Image();sourceImage.onload=async()=>{$("empty").classList.add("hidden");$("imageArea").classList.remove("hidden");$("saveMap").disabled=false;let c=$("canvas");c.width=sourceImage.naturalWidth;c.height=sourceImage.naturalHeight;c.getContext("2d").drawImage(sourceImage,0,0);updateReaderMap();try{originalImageBlob=await getOriginalImage()}catch(e){originalImageBlob=null}updateImageComparison();gridCorners=Array.isArray(state.gridCorners)?state.gridCorners.map(p=>({x:p.x,y:p.y})):[];gridRowOffsets=Array.isArray(state.gridRowOffsets)?[...state.gridRowOffsets]:[];gridColOffsets=Array.isArray(state.gridColOffsets)?[...state.gridColOffsets]:[];updateGridAnalysisUi();initGridTool()};sourceImage.src=state.image};$("mapName").value=state.mapName||"";notify("اطلاعات ذخیره‌شده بازیابی شد.")}}catch(e){} refreshMapList().catch(()=>{});
