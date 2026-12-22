@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-let sourceImage=null,timer=null,index=0,recognition=null,activeRecorder=null,activeStream=null,colors=[{name:"سیاه",code:"1",hex:"#222222"},{name:"آبی",code:"2",hex:"#2878bd"},{name:"سفید",code:"3",hex:"#f4f2e9"},{name:"قرمز",code:"4",hex:"#d62828"},{name:"سبز",code:"5",hex:"#26934a"},{name:"زرد",code:"6",hex:"#f2d335"},{name:"نارنجی",code:"7",hex:"#ed861f"},{name:"بنفش",code:"8",hex:"#7847a8"},{name:"صورتی",code:"9",hex:"#e78bb2"},{name:"قهوه‌ای",code:"10",hex:"#79513a"},{name:"خاکستری",code:"11",hex:"#929292"},{name:"فیروزه‌ای",code:"12",hex:"#36b8b0"}];
+let sourceImage=null,timer=null,index=0,recognition=null,activeRecorder=null,activeStream=null,spokenCount=1,commandQueue=Promise.resolve(),colors=[{name:"سیاه",code:"1",hex:"#222222"},{name:"آبی",code:"2",hex:"#2878bd"},{name:"سفید",code:"3",hex:"#f4f2e9"},{name:"قرمز",code:"4",hex:"#d62828"},{name:"سبز",code:"5",hex:"#26934a"},{name:"زرد",code:"6",hex:"#f2d335"},{name:"نارنجی",code:"7",hex:"#ed861f"},{name:"بنفش",code:"8",hex:"#7847a8"},{name:"صورتی",code:"9",hex:"#e78bb2"},{name:"قهوه‌ای",code:"10",hex:"#79513a"},{name:"خاکستری",code:"11",hex:"#929292"},{name:"فیروزه‌ای",code:"12",hex:"#36b8b0"}];
 const state={image:null,mapName:"",rows:300,halfCols:100,sequence:"1,2,2,3",row:1};
 function notify(t){$("mapStatus").textContent=t}
 function updateNet(){let online=navigator.onLine;$("net").textContent=online?"اتصال اینترنت برقرار":"بدون اتصال · حالت محلی";$("net").className="pill "+(online?"green":"")}
@@ -47,14 +47,39 @@ $("saveMap").onclick=()=>{let c=$("canvas"),x=+$("cropX").value/100*c.width,y=+$
 function firstHalf(){return $("sequence").value.split(",").map(x=>x.trim()).filter(Boolean)}
 function fullSequence(){let a=firstHalf();return $("readMode").value==="mirror"?a.concat([...a].reverse().slice(a.length%2?1:0)):a}
 function colorByCode(code){return colors.find(c=>c.code===code)||{name:"رنگ تعریف‌نشده "+code,hex:"#999999"}}
-function persistReader(){try{state.row=+$("rowNo").value||1;state.sequence=$("sequence").value;state.readMode=$("readMode").value;state.colors=colors;state.index=index;localStorage.setItem("naqshkhan-state",JSON.stringify(state))}catch(e){notify("فضای ذخیره‌سازی کافی نیست؛ تصویر کوچک‌تری انتخاب کن.")}}
+function persistReader(){try{state.row=+$("rowNo").value||1;state.sequence=$("sequence").value;state.readMode=$("readMode").value;state.colors=colors;state.index=index;state.groupMode=$("groupMode")?.value||"off";state.groupSize=+$("groupSize")?.value||4;localStorage.setItem("naqshkhan-state",JSON.stringify(state))}catch(e){notify("فضای ذخیره‌سازی کافی نیست؛ تصویر کوچک‌تری انتخاب کن.")}}
 function renderSequence(){let a=fullSequence();$("sequencePreview").innerHTML="";a.forEach((code,i)=>{let c=colorByCode(code),d=document.createElement("span");d.className="cell"+(i===index?" active-cell":"");d.style.background=c.hex;d.title="خانه "+(i+1)+": "+c.name;$("sequencePreview").append(d)});if(index>=a.length)index=Math.max(0,a.length-1);showCurrent();persistReader()}
 function updateReaderMap(){let box=$("readerMap"),img=$("readerMapImage");if(!state.image){box.classList.add("hidden");return}if(img.dataset.loaded!=="yes"){img.src=state.image;img.dataset.loaded="yes"}box.classList.remove("hidden");let rows=Math.max(1,+state.rows||300),row=Math.min(rows,Math.max(1,+$("rowNo").value||1)),total=Math.max(1,fullSequence().length),cell=Math.min(total-1,Math.max(0,index));let band=$("rowBand"),marker=$("cellMarker");band.style.top=((row-1)/rows*100)+"%";band.style.height=(100/rows)+"%";let fromRight=$("direction").value!=="ltr";let cellWidth=100/total;marker.style.width=cellWidth+"%";marker.style.left=(fromRight?(100-(cell+1)*cellWidth):(cell*cellWidth))+"%";marker.style.top=((row-1)/rows*100)+"%";marker.style.height=(100/rows)+"%"}
 function showCurrent(){let a=fullSequence(),c=colorByCode(a[index]||"");$("currentColor").textContent=a.length?"ردیف "+($("rowNo").value||1)+" · خانه "+(index+1)+" از "+a.length+" · "+c.name+" · شماره "+c.code:"توالی را وارد کن";$("readState").textContent=timer?"در حال خواندن":"آماده";[...$("sequencePreview").children].forEach((el,i)=>el.classList.toggle("active-cell",i===index));let active=$("sequencePreview").children[index];if(active)active.scrollIntoView({block:"nearest",inline:"center",behavior:"smooth"});updateReaderMap()}
-async function speakCurrent(){let a=fullSequence();if(!a.length)return;let c=colorByCode(a[index]);try{let clip=await getColorAudio(c.code);if(clip){let player=new Audio(URL.createObjectURL(clip));player.onended=()=>URL.revokeObjectURL(player.src);await player.play();$("voiceStatus").textContent="صدای ضبط‌شده رنگ "+c.name+" در حال پخش است.";return;}}catch(e){} $("currentColor").textContent="ردیف "+($("rowNo").value||1)+" · خانه "+(index+1)+" از "+a.length+" · "+c.name+" · شماره "+c.code;showCurrent();persistReader();if("speechSynthesis"in window){speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(c.name+"، شماره "+c.code);u.lang="fa-IR";u.rate=+$("speechRate").value||1;let voices=speechSynthesis.getVoices(),chosen=voices.find(v=>v.name===$("voiceSelect").value);if(chosen)u.voice=chosen;u.onstart=()=>$("voiceStatus").textContent="در حال پخش صدای راهنما…";u.onerror=()=>{$("voiceStatus").textContent="پخش صدا انجام نشد؛ صدای گوشی و پشتیبانی مرورگر را بررسی کن."};u.onend=()=>$("voiceStatus").textContent="آماده خواندن";speechSynthesis.speak(u)}else $("voiceStatus").textContent="این مرورگر قابلیت گفتار ندارد."}
+function countWord(n){const words={1:"یک",2:"دو",3:"سه",4:"چهار",5:"پنج",6:"شش",7:"هفت",8:"هشت",9:"نه",10:"ده"};return words[n]||String(n)}
+function getSpeechChunk(){
+ const a=fullSequence();if(!a.length)return {count:0,text:""};
+ const limit=$( "groupMode").value==="repeat"?Math.max(2,Math.min(10,+$("groupSize").value||4)):1;
+ const part=a.slice(index,Math.min(a.length,index+limit)),groups=[];
+ part.forEach(code=>{const last=groups[groups.length-1];if(last&&last.code===code)last.count++;else groups.push({code,count:1})});
+ const text=groups.map(g=>{const name=colorByCode(g.code).name;return g.count===1?"یک "+name:countWord(g.count)+" تا "+name}).join(" و ");
+ return {count:part.length,text,first:colorByCode(part[0])};
+}
+async function speakCurrent(){
+ const a=fullSequence();if(!a.length)return;const chunk=getSpeechChunk();spokenCount=Math.max(1,chunk.count);
+ $("currentColor").textContent="ردیف "+($("rowNo").value||1)+" · خانه‌های "+(index+1)+" تا "+(index+spokenCount)+" · "+chunk.text;
+ showCurrent();persistReader();
+ if(spokenCount===1){
+  try{const clip=await getColorAudio(chunk.first.code);if(clip){const player=new Audio(URL.createObjectURL(clip));player.onended=()=>URL.revokeObjectURL(player.src);await player.play();$("voiceStatus").textContent="صدای اختصاصی رنگ "+chunk.first.name+" در حال پخش است.";return}}catch(e){}
+ }
+ if("speechSynthesis"in window){
+  speechSynthesis.cancel();speechSynthesis.resume();
+  const u=new SpeechSynthesisUtterance(chunk.text);u.lang="fa-IR";u.rate=+$("speechRate").value||1;
+  const voices=speechSynthesis.getVoices(),chosen=voices.find(v=>v.name===$("voiceSelect").value);if(chosen)u.voice=chosen;
+  u.onstart=()=>$("voiceStatus").textContent="در حال خواندن: "+chunk.text;
+  u.onerror=()=>$("voiceStatus").textContent="پخش صدا انجام نشد؛ صدای گوشی و پشتیبانی مرورگر را بررسی کن.";
+  u.onend=()=>$("voiceStatus").textContent="آماده خواندن";
+  speechSynthesis.speak(u);
+ }else $("voiceStatus").textContent="این مرورگر قابلیت گفتار ندارد.";
+}
 function stop(){if(timer)clearInterval(timer);timer=null;showCurrent()}
-$("start").onclick=()=>{stop();let delay=Math.max(.3,+$("interval").value||1.2)*1000;speakCurrent();timer=setInterval(()=>{if(index<fullSequence().length-1){index++;speakCurrent()}else if((+$("rowNo").value||1)<Math.max(1,+$("rows").value||state.rows||1)){$("rowNo").value=(+$("rowNo").value||1)+1;index=0;persistReader();speakCurrent()}else stop()},delay);showCurrent()};
-$("pause").onclick=stop;$("next").onclick=()=>{index=Math.min(fullSequence().length-1,index+1);await speakCurrent()};$("prev").onclick=()=>{index=Math.max(0,index-1);await speakCurrent()};$("repeat").onclick=speakCurrent;
+$("start").onclick=()=>{stop();let delay=Math.max(.3,+$("interval").value||1.2)*1000;speakCurrent();timer=setInterval(()=>{if(index+spokenCount<fullSequence().length){index+=spokenCount;speakCurrent()}else if((+$("rowNo").value||1)<Math.max(1,+$("rows").value||state.rows||1)){$("rowNo").value=(+$("rowNo").value||1)+1;index=0;persistReader();speakCurrent()}else stop()},delay);showCurrent()};
+$("pause").onclick=stop;$("next").onclick=async()=>{stop();index=Math.min(fullSequence().length-1,index+spokenCount);await speakCurrent()};$("prev").onclick=async()=>{stop();index=Math.max(0,index-1);await speakCurrent()};$("repeat").onclick=speakCurrent;
 
 $("prevRow").onclick=()=>{stop();$("rowNo").value=Math.max(1,(+$("rowNo").value||1)-1);index=0;persistReader();renderSequence()};
 $("nextRow").onclick=()=>{stop();$("rowNo").value=Math.min(Math.max(1,+$("rows").value||state.rows||300),(+$("rowNo").value||1)+1);index=0;persistReader();renderSequence()};
@@ -124,8 +149,8 @@ function commandMatches(text){
  return hits.filter((h,i)=>!hits.slice(0,i).some(prev=>h.index<prev.index+prev.length));
 }
 async function executeVoiceCommand(type){
- if(type==="next"){stop();index=Math.min(fullSequence().length-1,index+1);speakCurrent()}
- else if(type==="prev"){stop();index=Math.max(0,index-1);speakCurrent()}
+ if(type==="next"){stop();index=Math.min(fullSequence().length-1,index+spokenCount);await speakCurrent()}
+ else if(type==="prev"){stop();index=Math.max(0,index-1);await speakCurrent()}
  else if(type==="repeat"){await speakCurrent()}
  else if(type==="pause"){stop();if("speechSynthesis"in window)speechSynthesis.cancel()}
  else if(type==="resume"){if(!timer)$("start").click()}
@@ -146,8 +171,8 @@ function startRecognition(){
  try{
   recognition=new SR();recognition.lang="fa-IR";recognition.continuous=true;recognition.interimResults=false;recognition.maxAlternatives=3;
   recognition.onstart=()=>{recognitionStarting=true;$("listen").textContent="میکروفون فعال است · خاموش‌کردن";$("commandStatus").textContent="گوش می‌دهم؛ می‌توانی چند فرمان را پشت سر هم بگویی."};
-  recognition.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal){const phrase=e.results[i][0].transcript;if(phrase.trim())command(phrase)}}};
-  recognition.onerror=e=>{$("commandStatus").textContent=e.error==="not-allowed"?"اجازه میکروفون داده نشده است.":"اختلال موقت در تشخیص صدا؛ تلاش برای اتصال دوباره…"};
+  recognition.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal){const phrase=e.results[i][0].transcript;if(phrase.trim())commandQueue=commandQueue.then(()=>command(phrase)).catch(()=>{});}}};
+  recognition.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){listening=false;recognitionStarting=false;$("listen").textContent="فعال‌سازی میکروفون";$("commandStatus").textContent="اجازه میکروفون داده نشده است؛ دسترسی میکروفون مرورگر را فعال کن."}else $("commandStatus").textContent="اختلال موقت در تشخیص صدا؛ تلاش برای اتصال دوباره…"};
   recognition.onend=()=>{recognitionStarting=false;if(listening){setTimeout(()=>{if(listening)startRecognition()},450)}else{$("listen").textContent="فعال‌سازی میکروفون"}};
   recognition.start();
  }catch(e){recognitionStarting=false;if(listening)setTimeout(startRecognition,700)}
@@ -156,5 +181,5 @@ $("listen").onclick=()=>{listening=true;startRecognition()};
 $("stopListen").onclick=()=>{listening=false;recognitionStarting=false;if(recognition){try{recognition.stop()}catch(e){}}$("listen").textContent="فعال‌سازی میکروفون";$("commandStatus").textContent="میکروفون خاموش شد."};
 $("export").onclick=()=>{let data={...state,colors,sequence:$("sequence").value,readMode:$("readMode").value},blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="naqshkhan-backup.json";a.click();URL.revokeObjectURL(a.href)};
 $("clear").onclick=()=>{if(confirm("تمام اطلاعات نقشه‌خوان از این مرورگر پاک شود؟")){localStorage.removeItem("naqshkhan-state");location.reload()}};
-try{let saved=JSON.parse(localStorage.getItem("naqshkhan-state")||"null");if(saved){Object.assign(state,saved);if(saved.colors){colors=saved.colors;renderColors()}if(saved.sequence)$("sequence").value=saved.sequence;if(saved.readMode)$("readMode").value=saved.readMode;if(saved.direction)$("direction").value=saved.direction;if(saved.index!==undefined)index=saved.index;$("rows").value=state.rows;$("halfCols").value=state.halfCols;$("rowNo").value=state.row||1;if(state.image){sourceImage=new Image();sourceImage.onload=()=>{$("empty").classList.add("hidden");$("imageArea").classList.remove("hidden");$("saveMap").disabled=false;let c=$("canvas");c.width=sourceImage.naturalWidth;c.height=sourceImage.naturalHeight;c.getContext("2d").drawImage(sourceImage,0,0);updateReaderMap()}};notify("اطلاعات ذخیره‌شده بازیابی شد.")}}catch(e){}
+try{let saved=JSON.parse(localStorage.getItem("naqshkhan-state")||"null");if(saved){Object.assign(state,saved);if(saved.colors){colors=saved.colors;renderColors()}if(saved.sequence)$("sequence").value=saved.sequence;if(saved.readMode)$("readMode").value=saved.readMode;if(saved.direction)$("direction").value=saved.direction;if(saved.index!==undefined)index=saved.index;if(saved.groupMode&&$("groupMode"))$("groupMode").value=saved.groupMode;if(saved.groupSize&&$("groupSize"))$("groupSize").value=saved.groupSize;$("rows").value=state.rows;$("halfCols").value=state.halfCols;$("rowNo").value=state.row||1;if(state.image){sourceImage=new Image();sourceImage.onload=()=>{$("empty").classList.add("hidden");$("imageArea").classList.remove("hidden");$("saveMap").disabled=false;let c=$("canvas");c.width=sourceImage.naturalWidth;c.height=sourceImage.naturalHeight;c.getContext("2d").drawImage(sourceImage,0,0);updateReaderMap()}};notify("اطلاعات ذخیره‌شده بازیابی شد.")}}catch(e){}
 if("serviceWorker"in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(()=>$("offlineState").textContent="آماده").catch(()=>$("offlineState").textContent="نیازمند میزبانی HTTPS"))}
