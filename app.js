@@ -176,7 +176,7 @@ function rgb(hex){let h=hex.replace("#","");return [parseInt(h.slice(0,2),16),pa
 function hexOf(r,g,b){return "#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("")}
 
 // تشخیص کمکی رنگ یک ردیف با کالیبراسیون دو سر ردیف؛ بدون فرض اندازه ثابت تصویر
-let sampledCodes=[],calibrationPoints=[],sampleImageReady=false,sampleGeometry=[],resampleTargetIndex=null;
+let sampledCodes=[],calibrationPoints=[],sampleImageReady=false,sampleGeometry=[],resampleTargetIndex=null,sampleFocusPoint=null;
 function drawSampleImage(){
  const c=$("sampleCanvas"); if(!c||!state.image)return;
  const im=new Image(); im.onload=()=>{c.width=im.naturalWidth;c.height=im.naturalHeight;const ctx=c.getContext("2d");ctx.drawImage(im,0,0);sampleImageReady=true;drawCalibrationMarkers();$("sampleStatus").textContent="تصویر آماده است. مرکز اولین خانه را در جهت خواندن لمس کن.";};im.onerror=()=>$("sampleStatus").textContent="تصویر ذخیره‌شده باز نشد؛ دوباره نقشه را ذخیره کن.";im.src=state.image;
@@ -184,11 +184,13 @@ function drawSampleImage(){
 function drawCalibrationMarkers(){
  const c=$("sampleCanvas");if(!c||!sampleImageReady)return;const ctx=c.getContext("2d"),r=Math.max(7,Math.min(c.width,c.height)*.012);
  calibrationPoints.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle="#e33f32";ctx.fill();ctx.lineWidth=Math.max(2,r*.25);ctx.strokeStyle="#fff";ctx.stroke();ctx.fillStyle="#fff";ctx.font="bold "+Math.max(12,r*1.3)+"px sans-serif";ctx.fillText(String(i+1),p.x+r+2,p.y-r-2)});
+ if(sampleFocusPoint){ctx.beginPath();ctx.arc(sampleFocusPoint.x,sampleFocusPoint.y,r*1.35,0,Math.PI*2);ctx.strokeStyle="#ffb52e";ctx.lineWidth=Math.max(3,r*.4);ctx.stroke();ctx.fillStyle="#ffb52e";ctx.font="bold "+Math.max(13,r*1.4)+"px sans-serif";ctx.fillText("نمونه",sampleFocusPoint.x+r*1.5,sampleFocusPoint.y-r*1.2)}
+
 }
 function sampleAt(x,y,spacing=12,nx=0,ny=1){
  const c=$("sampleCanvas"),ctx=c.getContext("2d",{willReadFrequently:true}),rr=[],gg=[],bb=[];
  // سه ناحیه کوچک در عرض ردیف؛ با حذف اثر خطوط مرزی و نویز یک نقطه‌ای
- const offsets=[-.18,0,.18],radius=Math.max(1,Math.min(3,Math.round(spacing*.045)));
+ const offsets=[-.18,0,.18],strength=Math.max(20,Math.min(100,+$("sampleArea")?.value||45))/100,radius=Math.max(1,Math.min(12,Math.round(spacing*strength*.1)));
  for(const off of offsets){
   const sx=Math.max(0,Math.min(c.width-1,Math.round(x+nx*spacing*off))),sy=Math.max(0,Math.min(c.height-1,Math.round(y+ny*spacing*off)));
   const left=Math.max(0,sx-radius),top=Math.max(0,sy-radius),w=Math.min(radius*2+1,c.width-left),h=Math.min(radius*2+1,c.height-top),d=ctx.getImageData(left,top,w,h).data;
@@ -222,7 +224,7 @@ $("sampleCanvas")?.addEventListener("click",e=>{
   if(target<0||target>=n||!sampleGeometry[target]){$("sampleStatus").textContent="اطلاعات نمونه این خانه موجود نیست؛ تشخیص ردیف را دوباره انجام بده.";resampleTargetIndex=null;return}
   const g=sampleGeometry[target],hit=sampleAt(p.x,p.y,g.spacing,g.nx,g.ny);
   sequenceUndoStack.push({sequence:$("sequence").value,index:index,sampledCodes:[...sampledCodes]});if(sequenceUndoStack.length>30)sequenceUndoStack.shift();
-  sampledCodes[target]=hit.color.code;$("sequence").value=sampledCodes.join(",");selectedCellIndex=fullIndex;index=fullIndex;resampleTargetIndex=null;renderSequence();renderCellEditor();
+  sampledCodes[target]=hit.color.code;sampleFocusPoint={x:p.x,y:p.y};$("sequence").value=sampledCodes.join(",");selectedCellIndex=fullIndex;index=fullIndex;resampleTargetIndex=null;renderSequence();renderCellEditor();
   $("sampleStatus").textContent="خانه "+(fullIndex+1)+" از نقطه انتخاب‌شده دوباره نمونه‌گیری شد: "+hit.color.name+"، شماره "+hit.color.code+". اگر هنوز دقیق نیست، نقطه دیگری را امتحان کن.";
   return;
  }
@@ -231,9 +233,10 @@ $("sampleCanvas")?.addEventListener("click",e=>{
  else if(calibrationPoints.length===2){drawCalibrationMarkers();$("sampleStatus").textContent="نقطه ۲ ثبت شد. حالا مرکز آخرین خانه همان ردیف را لمس کن."}
  else finishCalibratedRow();
 });
-$("beginSampling").onclick=()=>{if(!state.image){$("sampleStatus").textContent="ابتدا عکس نقشه را در بخش نقشه ذخیره کن.";return}sampledCodes=[];sampleGeometry=[];calibrationPoints=[];resampleTargetIndex=null;sampleImageReady=false;$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="در حال آماده‌کردن تصویر…";drawSampleImage()};
+function updateSampleAreaLabel(){const v=+$("sampleArea").value;$("sampleAreaValue").textContent=(v<=35?"کوچک":v<=65?"متوسط":"بزرگ")+" ("+v+"٪)"}$("sampleArea").addEventListener("input",updateSampleAreaLabel);updateSampleAreaLabel();
+$("beginSampling").onclick=()=>{if(!state.image){$("sampleStatus").textContent="ابتدا عکس نقشه را در بخش نقشه ذخیره کن.";return}sampledCodes=[];sampleGeometry=[];calibrationPoints=[];resampleTargetIndex=null;sampleFocusPoint=null;sampleImageReady=false;$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="در حال آماده‌کردن تصویر…";drawSampleImage()};
 $("undoSample").onclick=()=>{if(sampledCodes.length){sampledCodes.pop();$("sequence").value=sampledCodes.join(",");renderSequence();$("sampleStatus").textContent="آخرین خانه از توالی حذف شد."}else $("sampleStatus").textContent="هنوز توالی‌ای برای حذف وجود ندارد."};
-$("clearSamples").onclick=()=>{sampledCodes=[];sampleGeometry=[];calibrationPoints=[];resampleTargetIndex=null;$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="توالی پاک شد."};
+$("clearSamples").onclick=()=>{sampledCodes=[];sampleGeometry=[];calibrationPoints=[];resampleTargetIndex=null;sampleFocusPoint=null;$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="توالی پاک شد."};
 
 function loadVoices(){if(!("speechSynthesis"in window)){$("voiceStatus").textContent="مرورگر این دستگاه قابلیت پخش گفتار را ندارد.";return}const list=speechSynthesis.getVoices(),sel=$("voiceSelect"),old=sel.value;sel.innerHTML='<option value="">انتخاب خودکار صدای دستگاه</option>';list.forEach(v=>{const o=document.createElement("option");o.value=v.name;o.textContent=v.name+" ("+v.lang+")";sel.append(o)});const fa=list.find(v=>/^fa([_-]|$)/i.test(v.lang));if(old&&list.some(v=>v.name===old))sel.value=old;else if(fa)sel.value=fa.name;$("voiceStatus").textContent=list.length?(fa?"صدای فارسی دستگاه آماده است.":"صدای فارسی پیدا نشد؛ صدای پیش‌فرض دستگاه امتحان می‌شود."):"فهرست صداها هنوز بارگذاری نشده؛ دوباره آزمایش کن."}
 if("speechSynthesis"in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
