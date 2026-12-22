@@ -735,7 +735,7 @@ async function command(phrase,session){
  }
 }
 function stopRecognition(message){
- listening=false;recognitionStarting=false;recognitionSession++;
+ listening=false;recognitionStarting=false;recognitionSession++;lastVoiceCommandText="";lastVoiceCommandAt=0;
  if(recognitionRestartTimer){clearTimeout(recognitionRestartTimer);recognitionRestartTimer=null}
  if(recognition){const old=recognition;recognition=null;try{old.onend=null;old.stop()}catch(e){}}
  $("listen").textContent="فعال‌سازی میکروفون";
