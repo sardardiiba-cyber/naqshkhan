@@ -66,3 +66,10 @@ footer{padding:25px 12px;color:#8a968c}
 @media(max-width:600px){.row-actions{display:grid;grid-template-columns:1fr 1fr}.row-actions #autoDetect{grid-column:1/-1}.row-actions button{width:100%}}
 
 .sample-canvas{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;background:#eef2ee;border:1px solid #dce5dd;border-radius:10px;touch-action:manipulation;cursor:crosshair}.sample-canvas:empty{display:none}
+
+/* Per-color voice recording controls */
+.color-row-audio{grid-template-columns:34px minmax(70px,1fr) 64px 30px;gap:7px;padding:10px 0;border-bottom:1px solid #edf1ed}
+.audio-tools{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.audio-tools button{font:500 11px Vazirmatn,sans-serif;padding:7px 10px;min-height:34px}
+.audio-state{grid-column:1/-1;color:#65776b;font-size:10px;line-height:1.7}
+@media(max-width:600px){.color-row-audio{grid-template-columns:34px minmax(70px,1fr) 58px 28px}.audio-tools button{flex:1;min-width:80px}}
