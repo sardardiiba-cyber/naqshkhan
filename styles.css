@@ -81,3 +81,7 @@ footer{padding:25px 12px;color:#8a968c}
 .map-library{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;margin:16px 0;padding:13px;border:1px solid #e1e9e2;border-radius:13px;background:#f8faf8}.map-library label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#536258}.map-library button{min-height:42px}@media(max-width:600px){.map-library{grid-template-columns:1fr}.map-library button{width:100%}}
 
 .row-progress{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0;padding:12px 14px;border:1px solid #dfe7df;border-radius:12px;background:#f8faf8}.row-progress p{margin:0;font-size:13px;color:#42564a}.row-progress button.completed{background:#e2f1e5;color:#22613a;border-color:#a9d2b2}
+
+/* Tap-to-edit sequence cells */
+.sequence .cell{padding:0;appearance:none;-webkit-appearance:none;cursor:pointer;flex:0 0 25px;min-width:25px;border:1px solid rgba(20,30,25,.35)}
+.sequence .cell:focus-visible{outline:3px solid #246b43;outline-offset:3px}
