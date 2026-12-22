@@ -54,7 +54,9 @@ function showCurrent(){let a=fullSequence(),c=colorByCode(a[index]||"");$("curre
 function countWord(n){const words={1:"یک",2:"دو",3:"سه",4:"چهار",5:"پنج",6:"شش",7:"هفت",8:"هشت",9:"نه",10:"ده"};return words[n]||String(n)}
 function getSpeechChunk(){
  const a=fullSequence();if(!a.length)return {count:0,text:""};
- const limit=$("groupMode").value==="repeat"?Math.max(2,Math.min(10,+$("groupSize").value||4)):1;
+ const grouping=$("groupMode").value==="repeat";
+ const limit=grouping?Math.max(2,Math.min(10,+$("groupSize").value||4)):1;
+ if(!grouping){const code=a[index];return {count:1,text:"یک "+colorByCode(code).name,first:colorByCode(code)}}
  const groups=[];let used=0,pos=index;
  while(pos<a.length){
   const code=a[pos];let run=1;
