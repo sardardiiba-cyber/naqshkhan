@@ -103,7 +103,7 @@ function applyCellColor(code){
  const target=mirror&&offset>=0?n-1-offset-(n%2?1:0):selectedCellIndex;
  if(target<0||target>=n)return;
  if(first[target]===code){renderCellEditor();return}
- sequenceUndoStack.push({sequence:$("sequence").value,index:index});
+ sequenceUndoStack.push({sequence:$("sequence").value,index:index,sampledCodes:[...sampledCodes]});
  if(sequenceUndoStack.length>30)sequenceUndoStack.shift();
  first[target]=code;$("sequence").value=first.join(",");index=selectedCellIndex;
  renderSequence();renderCellEditor();
@@ -113,9 +113,18 @@ $("sequencePreview").addEventListener("click",e=>{
  const cell=e.target.closest("[data-cell-index]");if(!cell)return;
  selectedCellIndex=+cell.dataset.cellIndex;index=selectedCellIndex;renderSequence();renderCellEditor();
 });
+$("resampleCellPoint").addEventListener("click",()=>{
+ if(!sampleImageReady||!sampledCodes.length){$("sampleStatus").textContent="ابتدا تشخیص رنگ این ردیف را انجام بده تا بتوانی نقطه نمونه‌برداری را اصلاح کنی.";return}
+ if(selectedCellIndex===null)return;
+ const n=sampledCodes.length,offset=selectedCellIndex-n,target=offset>=0?n-1-offset-(n%2?1:0):selectedCellIndex;
+ if(!sampleGeometry[target]){$("sampleStatus").textContent="اطلاعات هندسی خانه در دسترس نیست؛ ردیف را دوباره تشخیص بده.";return}
+ resampleTargetIndex=selectedCellIndex;
+ $("sampleStatus").textContent="حالا روی تصویر، داخل قسمت درستِ خانه "+(selectedCellIndex+1)+" لمس کن. رنگ از همان نقطه دوباره نمونه‌گیری می‌شود.";
+ $("sampleCanvas").scrollIntoView({behavior:"smooth",block:"center"});
+});
 $("undoCellEdit").addEventListener("click",()=>{
  const previous=sequenceUndoStack.pop();if(!previous)return;
- $("sequence").value=previous.sequence;index=previous.index;renderSequence();renderCellEditor();
+ $("sequence").value=previous.sequence;index=previous.index;if(previous.sampledCodes)sampledCodes=[...previous.sampledCodes];renderSequence();renderCellEditor();
  $("currentColor").textContent="آخرین اصلاح رنگ بازگردانده شد.";
 });
 function updateReaderMap(){let box=$("readerMap"),img=$("readerMapImage");if(!state.image){box.classList.add("hidden");return}if(img.dataset.loaded!=="yes"){img.src=state.image;img.dataset.loaded="yes"}box.classList.remove("hidden");let rows=Math.max(1,+state.rows||300),row=Math.min(rows,Math.max(1,+$("rowNo").value||1)),total=Math.max(1,fullSequence().length),cell=Math.min(total-1,Math.max(0,index));let band=$("rowBand"),marker=$("cellMarker");band.style.top=((row-1)/rows*100)+"%";band.style.height=(100/rows)+"%";let fromRight=$("direction").value!=="ltr";let cellWidth=100/total;marker.style.width=cellWidth+"%";marker.style.left=(fromRight?(100-(cell+1)*cellWidth):(cell*cellWidth))+"%";marker.style.top=((row-1)/rows*100)+"%";marker.style.height=(100/rows)+"%"}
@@ -167,7 +176,7 @@ function rgb(hex){let h=hex.replace("#","");return [parseInt(h.slice(0,2),16),pa
 function hexOf(r,g,b){return "#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("")}
 
 // تشخیص کمکی رنگ یک ردیف با کالیبراسیون دو سر ردیف؛ بدون فرض اندازه ثابت تصویر
-let sampledCodes=[],calibrationPoints=[],sampleImageReady=false;
+let sampledCodes=[],calibrationPoints=[],sampleImageReady=false,sampleGeometry=[],resampleTargetIndex=null;
 function drawSampleImage(){
  const c=$("sampleCanvas"); if(!c||!state.image)return;
  const im=new Image(); im.onload=()=>{c.width=im.naturalWidth;c.height=im.naturalHeight;const ctx=c.getContext("2d");ctx.drawImage(im,0,0);sampleImageReady=true;drawCalibrationMarkers();$("sampleStatus").textContent="تصویر آماده است. مرکز اولین خانه را در جهت خواندن لمس کن.";};im.onerror=()=>$("sampleStatus").textContent="تصویر ذخیره‌شده باز نشد؛ دوباره نقشه را ذخیره کن.";im.src=state.image;
@@ -193,11 +202,12 @@ function pointFromEvent(e){const c=$("sampleCanvas"),r=c.getBoundingClientRect()
 function finishCalibratedRow(){
  const [a,m,b]=calibrationPoints,n=Math.max(1,Math.min(500,+$("halfCols").value||1));sampledCodes=[];
  const control={x:2*m.x-(a.x+b.x)/2,y:2*m.y-(a.y+b.y)/2};
- const uncertain=[];
+ const uncertain=[];sampleGeometry=[];
  for(let i=0;i<n;i++){
   const t=n===1?0:i/(n-1),u=1-t,x=u*u*a.x+2*u*t*control.x+t*t*b.x,y=u*u*a.y+2*u*t*control.y+t*t*b.y;
   const dx=2*u*(control.x-a.x)+2*t*(b.x-control.x),dy=2*u*(control.y-a.y)+2*t*(b.y-control.y),len=Math.hypot(dx,dy)||1;
-  const hit=sampleAt(x,y,Math.max(4,len/Math.max(1,n-1)), -dy/len,dx/len);sampledCodes.push(hit.color.code);if(hit.distance>68)uncertain.push(i+1);
+  const spacing=Math.max(4,len/Math.max(1,n-1)),nx=-dy/len,ny=dx/len;
+  const hit=sampleAt(x,y,spacing,nx,ny);sampledCodes.push(hit.color.code);sampleGeometry.push({x,y,spacing,nx,ny});if(hit.distance>68)uncertain.push(i+1);
  }
  $("sequence").value=sampledCodes.join(",");index=0;renderSequence();
  $("sampleStatus").textContent="نمونه‌برداری چندناحیه‌ای "+n+" خانه انجام شد. "+(uncertain.length?"خانه‌های مشکوک: "+uncertain.slice(0,30).join("، ")+(uncertain.length>30?" و "+(uncertain.length-30)+" مورد دیگر":"")+". رنگ این خانه‌ها را دستی بررسی کن.":"فاصله رنگ‌ها مناسب بود؛ با این حال نتیجه را با تصویر مقایسه کن.")+" آستانه مشکوک بودن تقریبی است و به نور عکس وابسته است.";
@@ -205,14 +215,25 @@ function finishCalibratedRow(){
 }
 $("sampleCanvas")?.addEventListener("click",e=>{
  if(!sampleImageReady){$("sampleStatus").textContent="ابتدا دکمه آماده‌سازی تصویر را بزن و صبر کن تا تصویر ظاهر شود.";return}
- const p=pointFromEvent(e);calibrationPoints.push(p);
+ const p=pointFromEvent(e);
+ if(resampleTargetIndex!==null){
+  const fullIndex=resampleTargetIndex,n=sampledCodes.length,offset=fullIndex-n;
+  const target=offset>=0?n-1-offset-(n%2?1:0):fullIndex;
+  if(target<0||target>=n||!sampleGeometry[target]){$("sampleStatus").textContent="اطلاعات نمونه این خانه موجود نیست؛ تشخیص ردیف را دوباره انجام بده.";resampleTargetIndex=null;return}
+  const g=sampleGeometry[target],hit=sampleAt(p.x,p.y,g.spacing,g.nx,g.ny);
+  sequenceUndoStack.push({sequence:$("sequence").value,index:index,sampledCodes:[...sampledCodes]});if(sequenceUndoStack.length>30)sequenceUndoStack.shift();
+  sampledCodes[target]=hit.color.code;$("sequence").value=sampledCodes.join(",");selectedCellIndex=fullIndex;index=fullIndex;resampleTargetIndex=null;renderSequence();renderCellEditor();
+  $("sampleStatus").textContent="خانه "+(fullIndex+1)+" از نقطه انتخاب‌شده دوباره نمونه‌گیری شد: "+hit.color.name+"، شماره "+hit.color.code+". اگر هنوز دقیق نیست، نقطه دیگری را امتحان کن.";
+  return;
+ }
+ calibrationPoints.push(p);
  if(calibrationPoints.length===1){drawCalibrationMarkers();$("sampleStatus").textContent="نقطه ۱ ثبت شد. حالا مرکز خانه میانی همین ردیف را لمس کن."}
  else if(calibrationPoints.length===2){drawCalibrationMarkers();$("sampleStatus").textContent="نقطه ۲ ثبت شد. حالا مرکز آخرین خانه همان ردیف را لمس کن."}
  else finishCalibratedRow();
 });
-$("beginSampling").onclick=()=>{if(!state.image){$("sampleStatus").textContent="ابتدا عکس نقشه را در بخش نقشه ذخیره کن.";return}sampledCodes=[];calibrationPoints=[];sampleImageReady=false;$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="در حال آماده‌کردن تصویر…";drawSampleImage()};
+$("beginSampling").onclick=()=>{if(!state.image){$("sampleStatus").textContent="ابتدا عکس نقشه را در بخش نقشه ذخیره کن.";return}sampledCodes=[];sampleGeometry=[];calibrationPoints=[];resampleTargetIndex=null;sampleImageReady=false;$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="در حال آماده‌کردن تصویر…";drawSampleImage()};
 $("undoSample").onclick=()=>{if(sampledCodes.length){sampledCodes.pop();$("sequence").value=sampledCodes.join(",");renderSequence();$("sampleStatus").textContent="آخرین خانه از توالی حذف شد."}else $("sampleStatus").textContent="هنوز توالی‌ای برای حذف وجود ندارد."};
-$("clearSamples").onclick=()=>{sampledCodes=[];calibrationPoints=[];$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="توالی پاک شد."};
+$("clearSamples").onclick=()=>{sampledCodes=[];sampleGeometry=[];calibrationPoints=[];resampleTargetIndex=null;$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="توالی پاک شد."};
 
 function loadVoices(){if(!("speechSynthesis"in window)){$("voiceStatus").textContent="مرورگر این دستگاه قابلیت پخش گفتار را ندارد.";return}const list=speechSynthesis.getVoices(),sel=$("voiceSelect"),old=sel.value;sel.innerHTML='<option value="">انتخاب خودکار صدای دستگاه</option>';list.forEach(v=>{const o=document.createElement("option");o.value=v.name;o.textContent=v.name+" ("+v.lang+")";sel.append(o)});const fa=list.find(v=>/^fa([_-]|$)/i.test(v.lang));if(old&&list.some(v=>v.name===old))sel.value=old;else if(fa)sel.value=fa.name;$("voiceStatus").textContent=list.length?(fa?"صدای فارسی دستگاه آماده است.":"صدای فارسی پیدا نشد؛ صدای پیش‌فرض دستگاه امتحان می‌شود."):"فهرست صداها هنوز بارگذاری نشده؛ دوباره آزمایش کن."}
 if("speechSynthesis"in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
