@@ -25,6 +25,14 @@
 <div class="grid two"><label>تعداد ردیف‌های قابل خواندن<input id="rows" type="number" min="1" value="300"></label><label>تعداد خانه در نیمه اول<input id="halfCols" type="number" min="1" value="100"></label></div>
 <div class="notice">اصلاح پرسپکتیو با تعیین چهار گوشه روی دستگاه انجام می‌شود. تشخیص هوشمند خودکار رنگ و شبکه هنوز به مدل بینایی ماشین و سرویس پردازش نیاز دارد؛ نمونه‌برداری فعلی نتیجه کمکی می‌دهد و باید بازبینی شود.</div>
 <button id="saveMap" class="primary wide" disabled>ذخیره نقشه و تنظیمات</button><p id="mapStatus" class="status"></p>
+<div id="gridTool" class="grid-tool hidden">
+ <div class="grid-tool-head"><div><h3>تنظیم شبکه روی نقشه</h3><p>چهار گوشه محدوده بافت را به‌ترتیب مشخص کن تا خطوط راهنمای ردیف و خانه روی تصویر قرار بگیرند.</p></div><span class="pill">پیش‌نمایش</span></div>
+ <div class="grid-tool-actions"><button id="pickGridCorners" class="secondary" type="button">تعیین چهار گوشه محدوده</button><button id="resetGridCorners" class="secondary" type="button">پاک‌کردن نقاط</button></div>
+ <canvas id="gridCanvas" class="grid-canvas" aria-label="تصویر نقشه برای تعیین محدوده شبکه"></canvas>
+ <div class="grid-tool-legend"><span><i class="legend-row"></i> خطوط ردیف</span><span><i class="legend-col"></i> خطوط خانه</span></div>
+ <p id="gridStatus" class="map-note" aria-live="polite">پس از ذخیره نقشه، برای شروع چهار گوشه محدوده بافت را مشخص کن.</p>
+ <small class="grid-caution">این ابزار فعلاً شبکه منظم پیشنهادی را بین چهار نقطه رسم می‌کند؛ خطوط واقعی را با هوش مصنوعی تشخیص نمی‌دهد و برای نقشه‌های دارای انحنا یا خانه‌های نامنظم باید بعداً اصلاح دقیق‌تری اضافه شود.</small>
+</div>
 </section>
 <section id="reader" class="panel hidden">
 <div class="section-head"><div><h2>۲. نقشه‌خوان صوتی</h2><p>نمونه موتور خواندن و قرینه‌سازی ردیف</p></div><span class="pill green" id="readState">آماده</span></div>
