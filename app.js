@@ -805,7 +805,26 @@ $("backupFile").onchange=async e=>{
   const backup=JSON.parse(await file.text());
   if(backup.format!=="naqshkhan-backup"||backup.version!==2||!Array.isArray(backup.maps)||!Array.isArray(backup.images)||!Array.isArray(backup.clips))throw Error("ساختار یا نسخه فایل پشتیبان معتبر نیست.");
   const validDataUrl=v=>typeof v==="string"&&/^data:[^,]+;base64,[A-Za-z0-9+/]+=*$/i.test(v),unique=(arr,key)=>Array.isArray(arr)&&arr.every(x=>x&&typeof x==="object"&&!Array.isArray(x)&&x[key]!==undefined&&x[key]!==null)&&new Set(arr.map(x=>String(x[key]))).size===arr.length;
-  if(!unique(backup.maps,"mapId")||backup.maps.some(m=>!m||typeof m.mapId!=="string"||!m.mapId.trim()||(m.image!==null&&m.image!==undefined&&!validDataUrl(m.image))||(m.sequence!==undefined&&typeof m.sequence!=="string")||(m.colors!==undefined&&(!Array.isArray(m.colors)||!m.colors.length||!unique(m.colors,"code")||m.colors.some(c=>typeof c.name!=="string"||typeof c.code!=="string"||!c.code.trim()||typeof c.hex!=="string"||!/^#[0-9a-f]{6}$/i.test(c.hex))))))throw Error("اطلاعات یکی از نقشه‌ها ناقص یا تکراری است.");
+  const finiteIn=(v,min,max)=>typeof v==="number"&&Number.isFinite(v)&&v>=min&&v<=max;
+  const validMap=m=>{
+   if(!m||typeof m.mapId!=="string"||!m.mapId.trim()||(m.image!==null&&m.image!==undefined&&!validDataUrl(m.image)))return false;
+   if(m.mapName!==undefined&&typeof m.mapName!=="string")return false;
+   if(m.sequence!==undefined&&typeof m.sequence!=="string")return false;
+   if(m.rows!==undefined&&!finiteIn(m.rows,1,500))return false;
+   if(m.halfCols!==undefined&&!finiteIn(m.halfCols,1,500))return false;
+   const rows=finiteIn(m.rows,1,500)?m.rows:500;
+   if(m.row!==undefined&&!finiteIn(m.row,1,rows))return false;
+   if(m.index!==undefined&&!finiteIn(m.index,0,200000))return false;
+   if(m.completedRows!==undefined&&(!Array.isArray(m.completedRows)||m.completedRows.some(n=>!finiteIn(n,1,rows)||!Number.isInteger(n))))return false;
+   if(m.colors!==undefined&&(!Array.isArray(m.colors)||!m.colors.length||!unique(m.colors,"code")||m.colors.some(c=>typeof c.name!=="string"||typeof c.code!=="string"||!c.code.trim()||typeof c.hex!=="string"||!/^#[0-9a-f]{6}$/i.test(c.hex))))return false;
+   if(m.gridCorners!==undefined&&(!Array.isArray(m.gridCorners)||(m.gridCorners.length!==0&&m.gridCorners.length!==4)||m.gridCorners.some(p=>!p||!finiteIn(p.x,0,100000)||!finiteIn(p.y,0,100000))))return false;
+   for(const key of ["gridRowOffsets","gridColOffsets"])if(m[key]!==undefined&&(!Array.isArray(m[key])||m[key].length>501||m[key].some(v=>!finiteIn(v,-1,1))))return false;
+   if(m.gridAnalysisStats!==undefined&&m.gridAnalysisStats!==null&&(!m.gridAnalysisStats||typeof m.gridAnalysisStats!=="object"||!finiteIn(m.gridAnalysisStats.adjusted,0,2000)||!Number.isInteger(m.gridAnalysisStats.adjusted)||(m.gridAnalysisStats.mean!==null&&!finiteIn(m.gridAnalysisStats.mean,0,100000))))return false;
+   if(m.readMode!==undefined&&!["mirror","normal"].includes(m.readMode))return false;
+   if(m.direction!==undefined&&!["rtl","ltr"].includes(m.direction))return false;
+   return true;
+  };
+  if(!unique(backup.maps,"mapId")||backup.maps.some(m=>!validMap(m)))throw Error("اطلاعات یکی از نقشه‌ها ناقص، خارج از محدوده یا تکراری است.");
   if(!unique(backup.images,"id")||backup.images.some(x=>!x||typeof x.id!=="string"||!x.id.trim()||!validDataUrl(x.data)))throw Error("اطلاعات یکی از تصویرهای پشتیبان ناقص یا تکراری است.");
   if(!unique(backup.clips,"code")||backup.clips.some(x=>!x||typeof x.code!=="string"||!x.code.trim()||(x.mapId!==undefined&&x.mapId!==null&&typeof x.mapId!=="string")||(x.deleted!==true&&!validDataUrl(x.data))))throw Error("اطلاعات یکی از صداهای پشتیبان ناقص یا تکراری است.");
   if(backup.currentState!==null&&backup.currentState!==undefined&&(typeof backup.currentState!=="object"||Array.isArray(backup.currentState)))throw Error("وضعیت جاری در فایل پشتیبان معتبر نیست.");
