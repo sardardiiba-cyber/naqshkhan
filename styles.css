@@ -85,3 +85,12 @@ footer{padding:25px 12px;color:#8a968c}
 /* Tap-to-edit sequence cells */
 .sequence .cell{padding:0;appearance:none;-webkit-appearance:none;cursor:pointer;flex:0 0 25px;min-width:25px;border:1px solid rgba(20,30,25,.35)}
 .sequence .cell:focus-visible{outline:3px solid #246b43;outline-offset:3px}
+
+/* On-screen color palette and one-step-at-a-time undo history */
+.cell-editor{margin:12px 0;padding:13px;border:1px solid #dce7dd;border-radius:13px;background:#f8faf8}
+.cell-editor-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:#294536}
+.cell-editor-head button{font-size:11px;padding:8px 11px}
+.cell-palette{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:7px;margin-top:11px}
+.palette-color{display:flex;align-items:center;gap:7px;min-height:42px;padding:7px 9px;border:1px solid #dce5dd;border-radius:10px;background:white;color:#314638;font:500 11px Vazirmatn,sans-serif;text-align:right;cursor:pointer}
+.palette-color:before{content:"";width:20px;height:20px;flex:0 0 20px;border-radius:6px;background:var(--swatch);border:1px solid #0002}
+.palette-color.selected{border:2px solid #2d7549;background:#edf6ef;font-weight:700}
