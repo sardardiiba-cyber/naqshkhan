@@ -399,7 +399,7 @@ async function flushMapPersistence(){
  }
  await mapSaveQueue.catch(()=>{});
 }
-function renderSequence(){let a=fullSequence();$("sequencePreview").innerHTML="";a.forEach((code,i)=>{let c=colorByCode(code),d=document.createElement("button");d.type="button";d.className="cell"+(i===index?" active-cell":"");d.style.background=c.hex;d.dataset.cellIndex=String(i);d.title="خانه "+(i+1)+": "+c.name+"؛ برای اصلاح لمس کن";d.setAttribute("aria-label","خانه "+(i+1)+"، "+c.name+"، شماره "+c.code+"؛ ویرایش");$("sequencePreview").append(d)});if(index>=a.length)index=Math.max(0,a.length-1);showCurrent();persistReader()}
+function renderSequence(){let a=fullSequence();$("sequencePreview").innerHTML="";a.forEach((code,i)=>{let c=colorByCode(code),d=document.createElement("button");d.type="button";d.className="cell"+(i===index?" active-cell":"");d.style.background=c.hex;d.dataset.cellIndex=String(i);d.title="خانه "+(i+1)+": "+c.name+"؛ برای اصلاح لمس کن";d.setAttribute("aria-label","خانه "+(i+1)+"، "+c.name+"، شماره "+c.code+"؛ ویرایش");$("sequencePreview").append(d)});if(index>=a.length)index=Math.max(0,a.length-1);showCurrent()}
 let selectedCellIndex=null,sequenceUndoStack=[];
 function renderCellEditor(){
  const box=$("cellEditor"),palette=$("cellPalette"),undo=$("undoCellEdit");
@@ -492,7 +492,7 @@ function getSpeechChunk(){
 }
 async function speakCurrent(){
  const token=playbackToken,a=fullSequence();if(!a.length)return;const chunk=getSpeechChunk();spokenCount=Math.max(1,chunk.count);
- showCurrent();$("currentColor").textContent="ردیف "+($("rowNo").value||1)+" · خانه‌های "+(index+1)+" تا "+(index+spokenCount)+" · "+chunk.text;persistReader();
+ showCurrent();$("currentColor").textContent="ردیف "+($("rowNo").value||1)+" · خانه‌های "+(index+1)+" تا "+(index+spokenCount)+" · "+chunk.text;
  if(spokenCount===1){
   try{
    const clip=await getColorAudio(chunk.first.code);
@@ -542,8 +542,8 @@ $("next").onclick=async()=>{stop();index=Math.min(fullSequence().length-1,index+
 $("prev").onclick=async()=>{stop();index=Math.max(0,index-1);await speakCurrent()};
 $("repeat").onclick=()=>{stop();speakCurrent()};
 $("markRowDone").onclick=()=>markRowCompleted(+$("rowNo").value||1,!rowIsCompleted(+$("rowNo").value||1));
-$("prevRow").onclick=()=>{stop();$("rowNo").value=Math.max(1,(+$("rowNo").value||1)-1);index=0;persistReader();renderSequence()};
-$("nextRow").onclick=()=>{stop();$("rowNo").value=Math.min(Math.max(1,+$("rows").value||state.rows||300),(+$("rowNo").value||1)+1);index=0;persistReader();renderSequence()};
+$("prevRow").onclick=()=>{stop();$("rowNo").value=Math.max(1,(+$("rowNo").value||1)-1);index=0;renderSequence()};
+$("nextRow").onclick=()=>{stop();$("rowNo").value=Math.min(Math.max(1,+$("rows").value||state.rows||300),(+$("rowNo").value||1)+1);index=0;renderSequence()};
 
 function rgb(hex){let h=hex.replace("#","");return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]}
 function hexOf(r,g,b){return "#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("")}
@@ -683,7 +683,7 @@ function speakTest(){
  }catch(e){$("voiceStatus").textContent="پخش صدا ممکن نشد. صفحه را در Google Chrome باز کن."}
 }
 $("testVoice").onclick=async()=>{let code=colors[0]?.code,mapId=state.mapId,colorName=colors[0]?.name;if(code){try{let clip=await getColorAudio(code,mapId);if(clip){const url=URL.createObjectURL(clip),a=new Audio(url),release=()=>{URL.revokeObjectURL(url);a.onended=null;a.onerror=null};a.onended=release;a.onerror=release;try{await a.play()}catch(err){release();throw err}$("voiceStatus").textContent="صدای اختصاصی رنگ "+colorName+" پخش شد.";return}}catch(e){}}speakTest()};
-$("groupMode").onchange=()=>{index=0;renderSequence();persistReader()};$("groupSize").onchange=()=>{index=0;renderSequence();persistReader()};$("sequence").oninput=()=>{index=0;renderSequence()};$("readMode").onchange=()=>{index=0;renderSequence()};$("rowNo").onchange=()=>{const total=Math.max(1,+$("rows").value||state.rows||1);$("rowNo").value=Math.max(1,Math.min(total,+$("rowNo").value||1));state.row=+$("rowNo").value;persistReader();showCurrent()};$("direction").onchange=()=>{state.direction=$("direction").value;persistReader();updateReaderMap()};renderSequence();
+$("groupMode").onchange=()=>{index=0;renderSequence()};$("groupSize").onchange=()=>{index=0;renderSequence()};$("sequence").oninput=()=>{index=0;renderSequence()};$("readMode").onchange=()=>{index=0;renderSequence()};$("rowNo").onchange=()=>{const total=Math.max(1,+$("rows").value||state.rows||1);$("rowNo").value=Math.max(1,Math.min(total,+$("rowNo").value||1));state.row=+$("rowNo").value;showCurrent()};$("direction").onchange=()=>{state.direction=$("direction").value;persistReader();updateReaderMap()};renderSequence();
 let listening=false,recognitionStarting=false,recognitionRestartTimer=null,voiceCommandBusy=false,lastVoiceCommandText="",lastVoiceCommandAt=0,recognitionRetryDelay=900;
 function normalizeVoiceText(value){
  return String(value||"").toLowerCase()
