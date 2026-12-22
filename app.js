@@ -247,7 +247,14 @@ $("sampleCanvas")?.addEventListener("click",e=>{
  else if(calibrationPoints.length===2){drawCalibrationMarkers();$("sampleStatus").textContent="نقطه ۲ ثبت شد. حالا مرکز آخرین خانه همان ردیف را لمس کن."}
  else finishCalibratedRow();
 });
-function updateSampleAreaLabel(){const v=+$("sampleArea").value;$("sampleAreaValue").textContent=(v<=35?"کوچک":v<=65?"متوسط":"بزرگ")+" ("+v+"٪)"}$("sampleArea").addEventListener("input",updateSampleAreaLabel);updateSampleAreaLabel();
+function resampleAllCells(){
+ if(!sampleGeometry.length){$("sampleStatus").textContent="ابتدا تشخیص سه‌نقطه‌ای ردیف را انجام بده.";return}
+ sequenceUndoStack.push({sequence:$("sequence").value,index:index,sampledCodes:[...sampledCodes],sampleGeometry:sampleGeometry.map(g=>({...g})),sampleQuality:sampleQuality.map(q=>q?({...q,sample:[...q.sample]}):q)});if(sequenceUndoStack.length>30)sequenceUndoStack.shift();
+ sampleQuality=[];sampledCodes=sampleGeometry.map(g=>{const hit=sampleAt(g.x,g.y,g.spacing,g.nx,g.ny);sampleQuality.push({distance:hit.distance,margin:hit.margin,sample:hit.sample});return hit.color.code});
+ $("sequence").value=sampledCodes.join(",");selectedCellIndex=0;index=0;renderSequence();renderCellEditor();renderSampleReview();drawSampleImage();
+ $("sampleStatus").textContent="تمام "+sampledCodes.length+" خانه با اندازه نمونه‌برداری فعلی دوباره بررسی شدند. خانه‌های قرمز را در فهرست بازبینی کنترل کن؛ امتیازها تقریبی‌اند.";updateSampleAreaLabel();
+}
+function updateSampleAreaLabel(){const v=+$("sampleArea").value;$("sampleAreaValue").textContent=(v<=35?"کوچک":v<=65?"متوسط":"بزرگ")+" ("+v+"٪)";$("resampleAllCells").disabled=!sampleGeometry.length}$("sampleArea").addEventListener("input",updateSampleAreaLabel);$("resampleAllCells").addEventListener("click",resampleAllCells);updateSampleAreaLabel();
 $("beginSampling").onclick=()=>{if(!state.image){$("sampleStatus").textContent="ابتدا عکس نقشه را در بخش نقشه ذخیره کن.";return}sampledCodes=[];sampleGeometry=[];sampleQuality=[];calibrationPoints=[];resampleTargetIndex=null;sampleFocusPoint=null;sampleImageReady=false;renderSampleReview();$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="در حال آماده‌کردن تصویر…";drawSampleImage()};
 $("undoSample").onclick=()=>{if(sampledCodes.length){sampledCodes.pop();$("sequence").value=sampledCodes.join(",");renderSequence();$("sampleStatus").textContent="آخرین خانه از توالی حذف شد."}else $("sampleStatus").textContent="هنوز توالی‌ای برای حذف وجود ندارد."};
 $("clearSamples").onclick=()=>{sampledCodes=[];sampleGeometry=[];sampleQuality=[];calibrationPoints=[];resampleTargetIndex=null;sampleFocusPoint=null;$("sequence").value="";renderSampleReview();index=0;renderSequence();$("sampleStatus").textContent="توالی پاک شد."};
