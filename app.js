@@ -772,6 +772,7 @@ async function openSavedMap(id){
  gridCorners=Array.isArray(m.gridCorners)?m.gridCorners.map(p=>({x:p.x,y:p.y})):[];
  gridRowOffsets=Array.isArray(m.gridRowOffsets)?[...m.gridRowOffsets]:[];
  gridColOffsets=Array.isArray(m.gridColOffsets)?[...m.gridColOffsets]:[];
+ state.gridCorners=gridCorners.map(p=>({...p}));state.gridRowOffsets=[...gridRowOffsets];state.gridColOffsets=[...gridColOffsets];
  colors=Array.isArray(m.colors)?m.colors.map(c=>({...c})):colors;
  const totalRows=Math.max(1,+m.rows||300);
  state.completedRows=[...new Set((Array.isArray(m.completedRows)?m.completedRows:[]).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=totalRows))].sort((a,b)=>a-b);
