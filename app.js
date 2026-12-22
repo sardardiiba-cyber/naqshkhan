@@ -756,6 +756,7 @@ $("backupFile").onchange=async e=>{
   if(!confirm("بازیابی "+backup.maps.length+" نقشه، "+backup.images.length+" تصویر و "+backup.clips.length+" فایل صوتی انجام شود؟ اطلاعات هم‌نام جایگزین می‌شوند."))return;
   const images=backup.images.map(x=>({id:x.id,updated:x.updated||Date.now(),blob:dataURLToBlob(x.data)}));
   const clips=backup.clips.map(x=>({code:String(x.code),...(x.mapId?{mapId:String(x.mapId)}:{}),...(x.colorCode!==undefined&&x.colorCode!==null?{colorCode:String(x.colorCode)}:{}),updated:x.updated||Date.now(),disabled:x.deleted===true,blob:x.deleted===true?null:dataURLToBlob(x.data)}));
+  await flushMapPersistence();
   await restoreBackupAtomically(backup.maps,images,clips);
   if(backup.currentState){try{localStorage.setItem("naqshkhan-state",JSON.stringify(backup.currentState))}catch(e){notify("اطلاعات اصلی بازیابی شد، اما تنظیمات جاری در حافظه مرورگر جا نشد؛ نقشه را از فهرست باز کن.")}}
   await refreshMapList();
