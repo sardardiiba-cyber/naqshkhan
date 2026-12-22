@@ -421,6 +421,16 @@ function stop(){
  showCurrent();
 }
 
+
+$("start").onclick=()=>{stop();const token=playbackToken,delay=Math.max(.3,+$("interval").value||1.2)*1000;const step=async()=>{if(token!==playbackToken)return;await speakCurrent();if(token!==playbackToken)return;timer=setTimeout(()=>{if(index+spokenCount<fullSequence().length){index+=spokenCount;showCurrent();step()}else if((+$("rowNo").value||1)<Math.max(1,+$("rows").value||state.rows||1)){markRowCompleted(+$("rowNo").value||1,true);$("rowNo").value=(+$("rowNo").value||1)+1;index=0;persistReader();showCurrent();step()}else{markRowCompleted(+$("rowNo").value||1,true);stop()}},delay)};timer=-1;step();showCurrent()};
+$("pause").onclick=stop;
+$("next").onclick=async()=>{stop();index=Math.min(fullSequence().length-1,index+spokenCount);await speakCurrent()};
+$("prev").onclick=async()=>{stop();index=Math.max(0,index-1);await speakCurrent()};
+$("repeat").onclick=()=>{stop();speakCurrent()};
+$("markRowDone").onclick=()=>markRowCompleted(+$("rowNo").value||1,!rowIsCompleted(+$("rowNo").value||1));
+$("prevRow").onclick=()=>{stop();$("rowNo").value=Math.max(1,(+$("rowNo").value||1)-1);index=0;persistReader();renderSequence()};
+$("nextRow").onclick=()=>{stop();$("rowNo").value=Math.min(Math.max(1,+$("rows").value||state.rows||300),(+$("rowNo").value||1)+1);index=0;persistReader();renderSequence()};
+
 function rgb(hex){let h=hex.replace("#","");return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]}
 function hexOf(r,g,b){return "#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("")}
 
