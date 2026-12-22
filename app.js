@@ -65,13 +65,14 @@ function drawImage(){
 function solveLinear(A,b){const n=b.length;for(let i=0;i<n;i++){let p=i;for(let j=i+1;j<n;j++)if(Math.abs(A[j][i])>Math.abs(A[p][i]))p=j;if(Math.abs(A[p][i])<1e-10)throw Error("نقاط انتخاب‌شده معتبر نیستند");[A[i],A[p]]=[A[p],A[i]];[b[i],b[p]]=[b[p],b[i]];let d=A[i][i];for(let k=i;k<n;k++)A[i][k]/=d;b[i]/=d;for(let j=0;j<n;j++)if(j!==i){let f=A[j][i];for(let k=i;k<n;k++)A[j][k]-=f*A[i][k];b[j]-=f*b[i]}}return b}
 function rectifyPerspective(){
  if(warpCorners.length!==4)return;
+ if(!quadIsValid(warpCorners,sourceImage.naturalWidth,sourceImage.naturalHeight)){$("rectifyStatus").textContent="چهار گوشه معتبر نیستند؛ آن‌ها را به‌ترتیب بالا-چپ، بالا-راست، پایین-راست و پایین-چپ انتخاب کن." ;return}
  try{
   const [p0,p1,p2,p3]=warpCorners,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   let W=Math.round((dist(p0,p1)+dist(p3,p2))/2),H=Math.round((dist(p0,p3)+dist(p1,p2))/2),scale=Math.min(1,1300/Math.max(W,H));W=Math.max(2,Math.round(W*scale));H=Math.max(2,Math.round(H*scale));
   const dst=[{x:0,y:0},{x:W-1,y:0},{x:W-1,y:H-1},{x:0,y:H-1}],A=[],B=[];
   for(let i=0;i<4;i++){const {x,y}=dst[i],u=warpCorners[i].x,v=warpCorners[i].y;A.push([x,y,1,0,0,0,-u*x,-u*y]);B.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);B.push(v)}
   const q=solveLinear(A,B),sc=document.createElement("canvas");sc.width=sourceImage.naturalWidth;sc.height=sourceImage.naturalHeight;const sx=sc.getContext("2d",{willReadFrequently:true});sx.drawImage(sourceImage,0,0);const input=sx.getImageData(0,0,sc.width,sc.height),out=document.createElement("canvas");out.width=W;out.height=H;const ox=out.getContext("2d"),od=ox.createImageData(W,H),d=od.data,s=input.data,sw=sc.width,sh=sc.height;
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const z=q[6]*x+q[7]*y+1,u=(q[0]*x+q[1]*y+q[2])/z,v=(q[3]*x+q[4]*y+q[5])/z,ix=Math.max(0,Math.min(sw-1,Math.round(u))),iy=Math.max(0,Math.min(sh-1,Math.round(v))),si=(iy*sw+ix)*4,di=(y*W+x)*4;d[di]=s[si];d[di+1]=s[si+1];d[di+2]=s[si+2];d[di+3]=255}
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const z=q[6]*x+q[7]*y+1,rawU=(q[0]*x+q[1]*y+q[2])/z,rawV=(q[3]*x+q[4]*y+q[5])/z,u=Math.max(0,Math.min(sw-1,rawU)),v=Math.max(0,Math.min(sh-1,rawV)),x0=Math.floor(u),y0=Math.floor(v),x1=Math.min(sw-1,x0+1),y1=Math.min(sh-1,y0+1),fx=u-x0,fy=v-y0,i00=(y0*sw+x0)*4,i10=(y0*sw+x1)*4,i01=(y1*sw+x0)*4,i11=(y1*sw+x1)*4,di=(y*W+x)*4;for(let ch=0;ch<3;ch++){const top=s[i00+ch]*(1-fx)+s[i10+ch]*fx,bottom=s[i01+ch]*(1-fx)+s[i11+ch]*fx;d[di+ch]=Math.round(top*(1-fy)+bottom*fy)}d[di+3]=255}
   ox.putImageData(od,0,0);
   // جهت خروجی را با جهت عکس ورودی هماهنگ کن تا انتخاب گوشه‌های جابه‌جا، تصویر را ناخواسته ۹۰ درجه نچرخاند.
   const sourceLandscape=sourceImage.naturalWidth>=sourceImage.naturalHeight,outputLandscape=W>=H;
@@ -132,7 +133,7 @@ function imagePointFromCanvas(canvas,img,e){
 }
 $("canvas").addEventListener("click",e=>{if(!cornerMode||warpCorners.length>=4)return;cornerFineTarget="warp";warpCorners.push(imagePointFromCanvas($("canvas"),sourceImage,e));drawImage();$("rectifyStatus").textContent="ذره‌بین را بررسی کن، با جهت‌ها نقطه را دقیق جابه‌جا کن و تأیید را بزن."});
 ["cropX","cropY","cropR","cropB"].forEach(id=>$(id).oninput=drawImage);
-$("saveMap").onclick=async()=>{if(!sourceImage||!$("canvas").width){notify("ابتدا تصویر نقشه را آماده کن.");return}await flushMapPersistence();let c=$("canvas"),x=+$("cropX").value/100*c.width,y=+$("cropY").value/100*c.height,r=+$("cropR").value/100*c.width,b=+$("cropB").value/100*c.height,out=document.createElement("canvas");out.width=Math.max(1,r-x);out.height=Math.max(1,b-y);out.getContext("2d").drawImage(sourceImage,x,y,out.width,out.height,0,0,out.width,out.height);state.image=out.toDataURL("image/jpeg",.92);state.originalImageAvailable=!!originalImageBlob;state.mapName=state.mapName||$("mapName").value.trim()||"نقشه بدون نام";state.rows=+$("rows").value;state.halfCols=+$("halfCols").value;try{localStorage.setItem("naqshkhan-state",JSON.stringify(state))}catch(e){notify("نقشه در پایگاه اصلی ذخیره می‌شود؛ حافظه سریع مرورگر برای نگهداری تصویر کافی نیست.")}saveMapRecord().then(()=>{initGridTool();notify("نقشه «"+state.mapName+"» ذخیره شد و در فهرست نقشه‌ها قرار گرفت.");refreshMapList()}).catch(()=>notify("ذخیره نقشه در پایگاه محلی انجام نشد؛ فضای دستگاه را بررسی کن."))};
+$("saveMap").onclick=async()=>{if(!sourceImage||!$("canvas").width){notify("ابتدا تصویر نقشه را آماده کن.");return}await flushMapPersistence();let c=$("canvas"),x=+$("cropX").value/100*c.width,y=+$("cropY").value/100*c.height,r=+$("cropR").value/100*c.width,b=+$("cropB").value/100*c.height,out=document.createElement("canvas");out.width=Math.max(1,r-x);out.height=Math.max(1,b-y);out.getContext("2d").drawImage(sourceImage,x,y,out.width,out.height,0,0,out.width,out.height);const previousMapImage=state.image;state.image=out.toDataURL("image/jpeg",.92);const gridWasReset=!!previousMapImage&&previousMapImage!==state.image;if(gridWasReset){gridCorners=[];gridRowOffsets=[];gridColOffsets=[];gridAnalysisStats=null;state.gridCorners=[];state.gridRowOffsets=[];state.gridColOffsets=[];gridImage=null;gridImageSource=""}state.originalImageAvailable=!!originalImageBlob;state.mapName=state.mapName||$("mapName").value.trim()||"نقشه بدون نام";state.rows=+$("rows").value;state.halfCols=+$("halfCols").value;try{localStorage.setItem("naqshkhan-state",JSON.stringify(state))}catch(e){notify("نقشه در پایگاه اصلی ذخیره می‌شود؛ حافظه سریع مرورگر برای نگهداری تصویر کافی نیست.")}saveMapRecord().then(()=>{initGridTool();notify(gridWasReset?"تصویر نقشه تغییر کرد و شبکه قبلی پاک شد؛ برای نمونه‌برداری دقیق، چهار گوشه را دوباره تنظیم کن.":"نقشه «"+state.mapName+"» ذخیره شد و در فهرست نقشه‌ها قرار گرفت.");refreshMapList()}).catch(()=>notify("ذخیره نقشه در پایگاه محلی انجام نشد؛ فضای دستگاه را بررسی کن."))};
 
 
 function updateGridAnalysisUi(){
@@ -208,15 +209,16 @@ function adjustedGridPoint(u,v){
  const dv=gridRowOffsets.length?interpolateGridOffset(gridRowOffsets,v)/rows:0;
  return gridBilinear(Math.max(0,Math.min(1,u+du)),Math.max(0,Math.min(1,v+dv)));
 }
-function gridQuadIsValid(points){
- if(points.length!==4)return false;
+function quadIsValid(points,width,height){
+ if(!Array.isArray(points)||points.length!==4||!width||!height||points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.y<0||p.x>=width||p.y>=height))return false;
  const cross=(a,b,c)=>(b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x);
  const signs=points.map((p,i)=>cross(p,points[(i+1)%4],points[(i+2)%4]));
  if(signs.some(v=>Math.abs(v)<1))return false;
  if(!(signs.every(v=>v>0)||signs.every(v=>v<0)))return false;
  let area=0;for(let i=0;i<4;i++){const p=points[i],q=points[(i+1)%4];area+=p.x*q.y-q.x*p.y}
- return Math.abs(area)>gridImage.naturalWidth*gridImage.naturalHeight*.002;
+ return Math.abs(area)>width*height*.002;
 }
+function gridQuadIsValid(points){return !!gridImage&&quadIsValid(points,gridImage.naturalWidth,gridImage.naturalHeight)}
 function initGridTool(){
  const box=$("gridTool");if(!box)return;updateGridAnalysisUi();
  if(!state.image){box.classList.add("hidden");return}
