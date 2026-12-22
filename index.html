@@ -19,10 +19,10 @@
 <input id="file" class="photo-input" type="file" accept="image/*">
 </div></div>
 <div id="empty" class="empty"><div class="empty-icon">▧</div><b>هنوز نقشه‌ای وارد نشده</b><span>برای شروع، عکس نقشه قالی را انتخاب کن.</span></div>
-<div id="imageArea" class="image-area hidden"><canvas id="canvas"></canvas><div class="hint">برای نسخه آزمایشی، محدوده را با مقادیر برش تنظیم کن.</div></div>
+<div id="imageArea" class="image-area hidden"><canvas id="canvas"></canvas><div class="hint">برای صاف‌کردن عکس، چهار گوشه خود نقشه را به ترتیب مشخص کن؛ سپس محدوده را برش بده.</div><button type="button" id="rectifyImage" class="secondary wide">صاف‌کردن و اصلاح کجی تصویر</button><p id="rectifyStatus" class="status">اصلاح پرسپکتیو روی همین دستگاه انجام می‌شود.</p></div>
 <div class="controls"><label>برش از چپ <input id="cropX" type="range" min="0" max="30" value="0"></label><label>برش از بالا <input id="cropY" type="range" min="0" max="30" value="0"></label><label>برش از راست <input id="cropR" type="range" min="70" max="100" value="100"></label><label>برش از پایین <input id="cropB" type="range" min="70" max="100" value="100"></label></div>
 <div class="grid two"><label>تعداد ردیف‌های قابل خواندن<input id="rows" type="number" min="1" value="300"></label><label>تعداد خانه در نیمه اول<input id="halfCols" type="number" min="1" value="100"></label></div>
-<div class="notice">تشخیص خودکار شبکه و اصلاح هوشمند تصویر هنوز در این نسخه فعال نشده است. در این مرحله تصویر ذخیره می‌شود و تنظیمات ساختار نقشه را دستی وارد می‌کنی.</div>
+<div class="notice">اصلاح پرسپکتیو با تعیین چهار گوشه روی دستگاه انجام می‌شود. تشخیص هوشمند خودکار رنگ و شبکه هنوز به مدل بینایی ماشین و سرویس پردازش نیاز دارد؛ نمونه‌برداری فعلی نتیجه کمکی می‌دهد و باید بازبینی شود.</div>
 <button id="saveMap" class="primary wide" disabled>ذخیره نقشه و تنظیمات</button><p id="mapStatus" class="status"></p>
 </section>
 <section id="reader" class="panel hidden">
