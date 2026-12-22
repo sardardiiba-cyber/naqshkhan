@@ -94,3 +94,5 @@ footer{padding:25px 12px;color:#8a968c}
 .palette-color{display:flex;align-items:center;gap:7px;min-height:42px;padding:7px 9px;border:1px solid #dce5dd;border-radius:10px;background:white;color:#314638;font:500 11px Vazirmatn,sans-serif;text-align:right;cursor:pointer}
 .palette-color:before{content:"";width:20px;height:20px;flex:0 0 20px;border-radius:6px;background:var(--swatch);border:1px solid #0002}
 .palette-color.selected{border:2px solid #2d7549;background:#edf6ef;font-weight:700}
+
+.cell-editor-actions{display:flex;gap:7px;flex-wrap:wrap}.cell-editor-actions button{font-size:11px;padding:8px 11px}
