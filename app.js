@@ -620,7 +620,41 @@ async function writeStore(name,items){const db=await audioDB;return new Promise(
 async function makeBackup(){const maps=await readStore("maps"),images=await readStore("images"),clips=await readStore("clips");const imageData=[];for(const item of images)if(item.blob)imageData.push({id:item.id,updated:item.updated||0,data:await blobToDataURL(item.blob)});const clipData=[];for(const item of clips)if(item.blob)clipData.push({code:item.code,updated:item.updated||0,data:await blobToDataURL(item.blob)});return {format:"naqshkhan-backup",version:2,created:new Date().toISOString(),currentState:JSON.parse(localStorage.getItem("naqshkhan-state")||"null"),maps,images:imageData,clips:clipData}}
 $("export").onclick=async()=>{const btn=$("export");btn.disabled=true;btn.textContent="در حال آماده‌سازی پشتیبان…";try{const data=await makeBackup(),blob=new Blob([JSON.stringify(data)],{type:"application/json"}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="naqshkhan-full-backup.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1500);notify("پشتیبان کامل آماده شد؛ فایل شامل نقشه‌ها، تصویرهای اصلی و صداهای رنگ است.")}catch(e){notify("ساخت پشتیبان کامل انجام نشد: "+e.message)}finally{btn.disabled=false;btn.textContent="دریافت پشتیبان کامل همه نقشه‌ها و صداها"}};
 $("importBackup").onclick=()=>$("backupFile").click();
-$("backupFile").onchange=async e=>{const file=e.target.files?.[0];if(!file)return;const btn=$("importBackup");btn.disabled=true;try{const backup=JSON.parse(await file.text());if(backup.format!=="naqshkhan-backup"||!Array.isArray(backup.maps)||!Array.isArray(backup.images)||!Array.isArray(backup.clips))throw Error("ساختار فایل پشتیبان معتبر نیست.");if(!confirm("بازیابی "+backup.maps.length+" نقشه، "+backup.images.length+" تصویر و "+backup.clips.length+" فایل صوتی انجام شود؟ اطلاعات هم‌نام جایگزین می‌شوند."))return;const images=backup.images.map(x=>({id:x.id,updated:x.updated||Date.now(),blob:dataURLToBlob(x.data)})),clips=backup.clips.map(x=>({code:String(x.code),updated:x.updated||Date.now(),blob:dataURLToBlob(x.data)}));await writeStore("maps",backup.maps);await writeStore("images",images);await writeStore("clips",clips);if(backup.currentState)localStorage.setItem("naqshkhan-state",JSON.stringify(backup.currentState));await refreshMapList();if(backup.currentState?.mapId)await openSavedMap(backup.currentState.mapId);notify("بازیابی پشتیبان کامل شد. نقشه‌ها و فایل‌های همراه آن‌ها در دسترس‌اند.")}catch(err){notify("بازیابی انجام نشد: "+err.message)}finally{btn.disabled=false;e.target.value=""}};
+async function restoreBackupAtomically(maps,images,clips){
+ const db=await audioDB;
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(["maps","images","clips"],"readwrite");
+  try{
+   const stores={maps:tx.objectStore("maps"),images:tx.objectStore("images"),clips:tx.objectStore("clips")};
+   maps.forEach(item=>stores.maps.put(item));
+   images.forEach(item=>stores.images.put(item));
+   clips.forEach(item=>stores.clips.put(item));
+  }catch(error){try{tx.abort()}catch(e){}reject(error);return}
+  tx.oncomplete=()=>resolve();
+  tx.onerror=()=>reject(tx.error||Error("ذخیره اطلاعات پشتیبان ناموفق بود"));
+  tx.onabort=()=>reject(tx.error||Error("بازیابی لغو شد؛ اطلاعات قبلی حفظ شدند"));
+ });
+}
+$("backupFile").onchange=async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ const btn=$("importBackup");btn.disabled=true;
+ try{
+  const backup=JSON.parse(await file.text());
+  if(backup.format!=="naqshkhan-backup"||backup.version!==2||!Array.isArray(backup.maps)||!Array.isArray(backup.images)||!Array.isArray(backup.clips))throw Error("ساختار یا نسخه فایل پشتیبان معتبر نیست.");
+  if(backup.maps.some(m=>!m||typeof m.mapId!=="string"||!m.mapId.trim()))throw Error("یکی از نقشه‌ها شناسه معتبر ندارد.");
+  if(backup.images.some(x=>!x||typeof x.id!=="string"||typeof x.data!=="string"||!x.data.startsWith("data:")))throw Error("اطلاعات یکی از تصویرهای پشتیبان ناقص است.");
+  if(backup.clips.some(x=>!x||x.code===undefined||typeof x.data!=="string"||!x.data.startsWith("data:")))throw Error("اطلاعات یکی از صداهای پشتیبان ناقص است.");
+  if(!confirm("بازیابی "+backup.maps.length+" نقشه، "+backup.images.length+" تصویر و "+backup.clips.length+" فایل صوتی انجام شود؟ اطلاعات هم‌نام جایگزین می‌شوند."))return;
+  const images=backup.images.map(x=>({id:x.id,updated:x.updated||Date.now(),blob:dataURLToBlob(x.data)}));
+  const clips=backup.clips.map(x=>({code:String(x.code),updated:x.updated||Date.now(),blob:dataURLToBlob(x.data)}));
+  await restoreBackupAtomically(backup.maps,images,clips);
+  if(backup.currentState)localStorage.setItem("naqshkhan-state",JSON.stringify(backup.currentState));
+  await refreshMapList();
+  if(backup.currentState?.mapId)await openSavedMap(backup.currentState.mapId);
+  notify("بازیابی پشتیبان کامل شد. همه اطلاعات در یک تراکنش ذخیره شدند.");
+ }catch(err){notify("بازیابی انجام نشد: "+err.message)}
+ finally{btn.disabled=false;e.target.value=""}
+};
 
 $("clear").onclick=()=>{if(confirm("تمام اطلاعات نقشه‌خوان از این مرورگر پاک شود؟")){localStorage.removeItem("naqshkhan-state");location.reload()}};
 
