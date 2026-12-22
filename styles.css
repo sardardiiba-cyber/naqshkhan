@@ -48,3 +48,10 @@ input:focus,select:focus{outline:2px solid #6b9b7955;border-color:#548666}
 .setting{padding:17px 3px}
 footer{padding:25px 12px;color:#8a968c}
 @media(max-width:600px){header{height:65px}.hero{min-height:175px;margin-top:16px}.hero-icon{width:70px;height:70px;font-size:43px;border-radius:22px}.photo-actions{width:100%}.photo-actions .file-btn{flex:1;min-width:145px}.tabs{width:92%}}
+
+/* Always-visible, separate photo source buttons */
+.photo-actions-fixed{display:flex;flex-direction:row;align-items:center;gap:10px;flex-wrap:wrap}
+.photo-button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 17px;font:700 13px Vazirmatn,sans-serif;white-space:nowrap;cursor:pointer}
+.photo-input{display:none!important}
+.photo-button span{pointer-events:none}
+@media(max-width:600px){.photo-actions-fixed{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}.photo-button{width:100%;min-height:52px;padding:10px 6px;font-size:12px}}
