@@ -55,3 +55,12 @@ footer{padding:25px 12px;color:#8a968c}
 .photo-input{display:none!important}
 .photo-button span{pointer-events:none}
 @media(max-width:600px){.photo-actions-fixed{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}.photo-button{width:100%;min-height:52px;padding:10px 6px;font-size:12px}}
+
+/* Reader workflow controls */
+.row-actions{padding:10px 0;border-bottom:1px solid #edf1ed}
+.row-actions button{flex:1;min-width:105px}
+#autoDetect{background:linear-gradient(135deg,#b88b49,#987039);color:#fff}
+#voiceSelect{width:100%}
+#voiceStatus{min-height:22px}
+.voice-box .grid{margin:8px 0}
+@media(max-width:600px){.row-actions{display:grid;grid-template-columns:1fr 1fr}.row-actions #autoDetect{grid-column:1/-1}.row-actions button{width:100%}}
