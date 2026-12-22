@@ -45,7 +45,7 @@ function renderColors(){
  });
 }
 renderColors();$("addColor").onclick=()=>{colors.push({name:"رنگ جدید",code:String(colors.length+1),hex:"#aa8877"});renderColors();renderSequence()};
-function loadSelectedImage(e){let f=e.target.files[0];if(!f)return;if(!f.type.startsWith("image/")){notify("لطفاً یک فایل تصویری انتخاب کن.");return}let reader=new FileReader();reader.onload=async()=>{sourceImage=new Image();sourceImage.onload=async()=>{gridCorners=[];state.gridCorners=[];gridImage=null;gridImageSource="";gridPickMode=false;$("gridTool").classList.add("hidden");originalImageBlob=f;try{await saveOriginalImage(f)}catch(err){notify("تصویر باز شد اما نسخه اصلی در حافظه پایدار ذخیره نشد؛ فضای دستگاه را بررسی کن.")} $("empty").classList.add("hidden");$("imageArea").classList.remove("hidden");$("saveMap").disabled=false;["cropX","cropY"].forEach(id=>$(id).value=0);["cropR","cropB"].forEach(id=>$(id).value=100);drawImage();updateImageComparison();notify("تصویر «"+f.name+"» بارگذاری شد. نسخه اصلی جداگانه نگهداری می‌شود.");$("file").value="";$("cameraFile").value=""};sourceImage.onerror=()=>notify("خواندن تصویر ممکن نشد؛ یک عکس دیگر انتخاب کن.");sourceImage.src=reader.result};reader.onerror=()=>notify("فایل تصویر خوانده نشد.");reader.readAsDataURL(f)}
+function loadSelectedImage(e){let f=e.target.files[0];if(!f)return;if(!f.type.startsWith("image/")){notify("لطفاً یک فایل تصویری انتخاب کن.");return}let reader=new FileReader();reader.onload=async()=>{sourceImage=new Image();sourceImage.onload=async()=>{gridCorners=[];gridRowOffsets=[];gridColOffsets=[];gridAnalysisStats=null;state.gridCorners=[];state.gridRowOffsets=[];state.gridColOffsets=[];gridImage=null;gridImageSource="";gridPickMode=false;$("gridTool").classList.add("hidden");originalImageBlob=f;try{await saveOriginalImage(f)}catch(err){notify("تصویر باز شد اما نسخه اصلی در حافظه پایدار ذخیره نشد؛ فضای دستگاه را بررسی کن.")} $("empty").classList.add("hidden");$("imageArea").classList.remove("hidden");$("saveMap").disabled=false;["cropX","cropY"].forEach(id=>$(id).value=0);["cropR","cropB"].forEach(id=>$(id).value=100);drawImage();updateImageComparison();notify("تصویر «"+f.name+"» بارگذاری شد. نسخه اصلی جداگانه نگهداری می‌شود.");$("file").value="";$("cameraFile").value=""};sourceImage.onerror=()=>notify("خواندن تصویر ممکن نشد؛ یک عکس دیگر انتخاب کن.");sourceImage.src=reader.result};reader.onerror=()=>notify("فایل تصویر خوانده نشد.");reader.readAsDataURL(f)}
 $("openCamera").onclick=()=>$("cameraFile").click();$("openGallery").onclick=()=>$("file").click();$("file").onchange=loadSelectedImage;$("cameraFile").onchange=loadSelectedImage;
 
 let cornerMode=false,warpCorners=[];
@@ -87,68 +87,26 @@ function updateGridAnalysisUi(){
   box.innerHTML=gridAnalysisStats?"<b>تحلیل کمکی انجام شد · "+gridAnalysisStats.adjusted+" خط بررسی‌شده</b><span>میانگین تغییر روشنایی: "+gridAnalysisStats.mean.toFixed(1)+" واحد از ۲۵۵ · این نتیجه فقط پیشنهاد تصویری است و مرز واقعی خانه‌ها را تضمین نمی‌کند.</span>":"<b>تحلیل تصویر هنوز انجام نشده است.</b><span>پس از تعیین چهار گوشه، اختلاف روشنایی دو سوی خطوط برای پیشنهاد جابه‌جایی محدود بررسی می‌شود.</span>";
  }
 }
-function sampleLuma(data,w,h,x,y){
- x=Math.max(0,Math.min(w-1,Math.round(x)));y=Math.max(0,Math.min(h-1,Math.round(y)));
- const i=(y*w+x)*4;return .2126*data[i]+.7152*data[i+1]+.0722*data[i+2];
-}
-function analyzeOneGridFamily(kind,count,ctx,w,h){
- const result=[],scores=[];
- const alongCount=kind==="row"?Math.min(36,Math.max(12,Math.floor(w/90))):Math.min(36,Math.max(12,Math.floor(h/90)));
- for(let line=0;line<=count;line++){
-  const t=line/count;let bestOffset=0,bestScore=-1,baseScore=0;
-  const candidates=[];for(let s=-6;s<=6;s++)candidates.push(s*.04);
-  const measure=offset=>{
-   let sum=0,n=0;
-   for(let k=1;k<alongCount;k++){
-    const along=k/alongCount;
-    const u=kind==="row"?along:t,v=kind==="row"?t:along;
-    const p=gridBilinear(u,v);
-    let tangent,normal,cellSize;
-    if(kind==="row"){
-     const p0=gridBilinear(u,Math.max(0,v-.002)),p1=gridBilinear(u,Math.min(1,v+.002));
-     const dx=p1.x-p0.x,dy=p1.y-p0.y,len=Math.hypot(dx,dy)||1;
-     normal={x:-dy/len,y:dx/len};cellSize=len/Math.max(1,count);
-     tangent=Math.hypot(p1.x-p0.x,p1.y-p0.y);
-    }else{
-     const p0=gridBilinear(Math.max(0,u-.002),v),p1=gridBilinear(Math.min(1,u+.002),v);
-     const dx=p1.x-p0.x,dy=p1.y-p0.y,len=Math.hypot(dx,dy)||1;
-     normal={x:-dy/len,y:dx/len};cellSize=len/Math.max(1,count);
-     tangent=Math.hypot(p1.x-p0.x,p1.y-p0.y);
-    }
-    const distance=offset*cellSize,delta=Math.max(1,cellSize*.07);
-    const x=p.x+normal.x*distance,y=p.y+normal.y*distance;
-    sum+=Math.abs(sampleLuma(ctx,w,h,x+normal.x*delta,y+normal.y*delta)-sampleLuma(ctx,w,h,x-normal.x*delta,y-normal.y*delta));n++;
-   }
-   return n?sum/n:0;
-  };
-  candidates.forEach(off=>{const score=measure(off);if(Math.abs(off)<.001)baseScore=score;if(score>bestScore){bestScore=score;bestOffset=off}});
-  result.push(bestOffset);scores.push({base:baseScore,best:bestScore});
- }
- return {offsets:result,scores};
-}
 function analyzeGridEdges(){
  if(gridCorners.length!==4||!gridImage){$("gridStatus").textContent="ابتدا چهار گوشه معتبر محدوده بافت را تعیین کن.";return}
  const rows=Math.max(1,Math.min(500,+$("rows").value||state.rows||1)),cols=gridColumnCount();
  const c=document.createElement("canvas");c.width=gridImage.naturalWidth;c.height=gridImage.naturalHeight;
  const ctx=c.getContext("2d",{willReadFrequently:true});ctx.drawImage(gridImage,0,0);
  const data=ctx.getImageData(0,0,c.width,c.height).data;
- const pixelCtx={getImageData:(x,y)=>null};
- // Luminance sampling uses one in-memory pixel buffer to avoid repeated canvas reads.
- const sampler={data,w:c.width,h:c.height};
- const oldSample=sampleLuma;
- const lum=(x,y)=>{x=Math.max(0,Math.min(sampler.w-1,Math.round(x)));y=Math.max(0,Math.min(sampler.h-1,Math.round(y)));const i=(y*sampler.w+x)*4;return .2126*data[i]+.7152*data[i+1]+.0722*data[i+2]};
+ // یک‌بار خواندن تصویر، سپس نمونه‌برداری از بافر در حافظه برای جلوگیری از فراخوانی‌های مکرر canvas.
+ const lum=(x,y)=>{x=Math.max(0,Math.min(c.width-1,Math.round(x)));y=Math.max(0,Math.min(c.height-1,Math.round(y)));const i=(y*c.width+x)*4;return .2126*data[i]+.7152*data[i+1]+.0722*data[i+2]};
  const analyze=(kind,count)=>{
   const out=[],quality=[];const along=Math.min(36,Math.max(12,Math.floor((kind==="row"?c.width:c.height)/90)));
   for(let line=0;line<=count;line++){
    let best=0,bestScore=-1,base=0;
    for(let step=-6;step<=6;step++){
-    const off=step*.04;let total=0,n=0;
+    const off=(line===0||line===count)?0:step*.04;let total=0,n=0;
     for(let k=1;k<along;k++){
      const t=k/along,u=kind==="row"?t:line/count,v=kind==="row"?line/count:t,p=gridBilinear(u,v);
      const pA=kind==="row"?gridBilinear(u,Math.max(0,v-.003)):gridBilinear(Math.max(0,u-.003),v);
      const pB=kind==="row"?gridBilinear(u,Math.min(1,v+.003)):gridBilinear(Math.min(1,u+.003),v);
      let nx=-(pB.y-pA.y),ny=pB.x-pA.x,len=Math.hypot(nx,ny)||1;nx/=len;ny/=len;
-     const cell=Math.hypot(pB.x-pA.x,pB.y-pA.y)/Math.max(1,count),d=off*cell,delta=Math.max(1,cell*.07);
+     const edgeA=kind==="row"?gridBilinear(u,0):gridBilinear(0,v),edgeB=kind==="row"?gridBilinear(u,1):gridBilinear(1,v);const cell=Math.hypot(edgeB.x-edgeA.x,edgeB.y-edgeA.y)/Math.max(1,count),d=off*cell,delta=Math.max(1,cell*.07);
      const x=p.x+nx*d,y=p.y+ny*d;
      total+=Math.abs(lum(x+nx*delta,y+ny*delta)-lum(x-nx*delta,y-ny*delta));n++;
     }
