@@ -163,7 +163,7 @@ function imagePointFromCanvas(canvas,img,e){
 }
 $("canvas").addEventListener("click",e=>{if(!cornerMode||warpCorners.length>=4)return;cornerFineTarget="warp";warpCorners.push(imagePointFromCanvas($("canvas"),sourceImage,e));drawImage();$("rectifyStatus").textContent="ذره‌بین را بررسی کن، با جهت‌ها نقطه را دقیق جابه‌جا کن و تأیید را بزن."});
 ["cropX","cropY","cropR","cropB"].forEach(id=>$(id).oninput=drawImage);
-$("saveMap").onclick=async()=>{if(!sourceImage||!$("canvas").width){notify("ابتدا تصویر نقشه را آماده کن.");return}await flushMapPersistence();let c=$("canvas"),x=+$("cropX").value/100*c.width,y=+$("cropY").value/100*c.height,r=+$("cropR").value/100*c.width,b=+$("cropB").value/100*c.height,out=document.createElement("canvas");out.width=Math.max(1,r-x);out.height=Math.max(1,b-y);out.getContext("2d").drawImage(sourceImage,x,y,out.width,out.height,0,0,out.width,out.height);const previousMapImage=state.image;state.image=out.toDataURL("image/jpeg",.92);const gridWasReset=!!previousMapImage&&previousMapImage!==state.image;if(gridWasReset){gridCorners=[];gridRowOffsets=[];gridColOffsets=[];gridAnalysisStats=null;state.gridCorners=[];state.gridRowOffsets=[];state.gridColOffsets=[];gridImage=null;gridImageSource=""}state.originalImageAvailable=!!originalImageBlob;state.mapName=state.mapName||$("mapName").value.trim()||"نقشه بدون نام";state.rows=+$("rows").value;state.halfCols=+$("halfCols").value;saveMapRecord(originalImageBlob).then(()=>{try{localStorage.setItem("naqshkhan-state",JSON.stringify(state))}catch(e){notify("نقشه در پایگاه اصلی ذخیره شد؛ اما حافظه سریع مرورگر برای نگهداری وضعیت کافی نیست.")}initGridTool();notify(gridWasReset?"تصویر نقشه تغییر کرد و شبکه قبلی پاک شد؛ برای نمونه‌برداری دقیق، چهار گوشه را دوباره تنظیم کن.":"نقشه «"+state.mapName+"» ذخیره شد و در فهرست نقشه‌ها قرار گرفت.");refreshMapList()}).catch(()=>notify("ذخیره نقشه و تصویر اصلی در پایگاه محلی انجام نشد؛ نسخه قبلی حفظ شده است. فضای دستگاه را بررسی کن."))};
+$("saveMap").onclick=async()=>{if(!sourceImage||!$("canvas").width){notify("ابتدا تصویر نقشه را آماده کن.");return}await flushMapPersistence();let c=$("canvas"),x=+$("cropX").value/100*c.width,y=+$("cropY").value/100*c.height,r=+$("cropR").value/100*c.width,b=+$("cropB").value/100*c.height,out=document.createElement("canvas");out.width=Math.max(1,r-x);out.height=Math.max(1,b-y);out.getContext("2d").drawImage(sourceImage,x,y,out.width,out.height,0,0,out.width,out.height);const previousMapImage=state.image;state.image=out.toDataURL("image/jpeg",.92);const gridWasReset=!!previousMapImage&&previousMapImage!==state.image;if(gridWasReset){gridCorners=[];gridRowOffsets=[];gridColOffsets=[];gridAnalysisStats=null;state.gridCorners=[];state.gridRowOffsets=[];state.gridColOffsets=[];state.gridAnalysisStats=null;gridImage=null;gridImageSource=""}state.originalImageAvailable=!!originalImageBlob;state.mapName=state.mapName||$("mapName").value.trim()||"نقشه بدون نام";state.rows=+$("rows").value;state.halfCols=+$("halfCols").value;saveMapRecord(originalImageBlob).then(()=>{try{localStorage.setItem("naqshkhan-state",JSON.stringify(state))}catch(e){notify("نقشه در پایگاه اصلی ذخیره شد؛ اما حافظه سریع مرورگر برای نگهداری وضعیت کافی نیست.")}initGridTool();notify(gridWasReset?"تصویر نقشه تغییر کرد و شبکه قبلی پاک شد؛ برای نمونه‌برداری دقیق، چهار گوشه را دوباره تنظیم کن.":"نقشه «"+state.mapName+"» ذخیره شد و در فهرست نقشه‌ها قرار گرفت.");refreshMapList()}).catch(()=>notify("ذخیره نقشه و تصویر اصلی در پایگاه محلی انجام نشد؛ نسخه قبلی حفظ شده است. فضای دستگاه را بررسی کن."))};
 
 
 function updateGridAnalysisUi(){
@@ -173,7 +173,7 @@ function updateGridAnalysisUi(){
  const sampleButton=$("beginSampling");if(sampleButton)sampleButton.textContent=gridCorners.length===4?"تشخیص رنگ با شبکه تنظیم‌شده":"آماده‌سازی تصویر ردیف";
  if(box){
   box.className="grid-analysis"+(gridAnalysisStats?" good":"");
-  box.innerHTML=gridAnalysisStats?"<b>تحلیل کمکی انجام شد · "+gridAnalysisStats.adjusted+" خط بررسی‌شده</b><span>میانگین تغییر روشنایی: "+gridAnalysisStats.mean.toFixed(1)+" واحد از ۲۵۵ · این نتیجه فقط پیشنهاد تصویری است و مرز واقعی خانه‌ها را تضمین نمی‌کند.</span>":"<b>تحلیل تصویر هنوز انجام نشده است.</b><span>پس از تعیین چهار گوشه، اختلاف روشنایی دو سوی خطوط برای پیشنهاد جابه‌جایی محدود بررسی می‌شود.</span>";
+  box.innerHTML=gridAnalysisStats?"<b>تحلیل کمکی انجام شد · "+gridAnalysisStats.adjusted+" خط بررسی‌شده</b><span>"+(Number.isFinite(gridAnalysisStats.mean)?"میانگین تغییر روشنایی: "+gridAnalysisStats.mean.toFixed(1)+" واحد از ۲۵۵":"امتیاز روشنایی این تحلیل قدیمی ذخیره نشده است")+" · این نتیجه فقط پیشنهاد تصویری است و مرز واقعی خانه‌ها را تضمین نمی‌کند.</span>":"<b>تحلیل تصویر هنوز انجام نشده است.</b><span>پس از تعیین چهار گوشه، اختلاف روشنایی دو سوی خطوط برای پیشنهاد جابه‌جایی محدود بررسی می‌شود.</span>";
  }
 }
 function analyzeGridEdges(){
@@ -289,7 +289,7 @@ function drawGridOverlay(){
  renderCornerFineTune();updateGridAnalysisUi();
 }
 function persistGridCalibration(){
- state.gridCorners=gridCorners.map(p=>({x:p.x,y:p.y}));state.gridRowOffsets=[...gridRowOffsets];state.gridColOffsets=[...gridColOffsets];
+ state.gridCorners=gridCorners.map(p=>({x:p.x,y:p.y}));state.gridRowOffsets=[...gridRowOffsets];state.gridColOffsets=[...gridColOffsets];state.gridAnalysisStats=gridAnalysisStats?({...gridAnalysisStats}):null;
  state.rows=+$("rows").value||state.rows;state.halfCols=+$("halfCols").value||state.halfCols;
  try{localStorage.setItem("naqshkhan-state",JSON.stringify(state))}catch(e){}
  if(state.image)saveMapRecord().catch(()=>{$("gridStatus").textContent="شبکه روی صفحه دیده می‌شود اما ذخیره پایدار آن انجام نشد."});
@@ -503,7 +503,7 @@ let sampledCodes=[],calibrationPoints=[],sampleImageReady=false,sampleGeometry=[
 function resetTransientMapTools(){
  cornerMode=false;warpCorners=[];cornerFineIndex=-1;
  gridPickMode=false;gridCorners=[];gridRowOffsets=[];gridColOffsets=[];gridAnalysisStats=null;gridImage=null;gridImageSource="";
- state.gridCorners=[];state.gridRowOffsets=[];state.gridColOffsets=[];
+ state.gridCorners=[];state.gridRowOffsets=[];state.gridColOffsets=[];state.gridAnalysisStats=null;
  sampledCodes=[];calibrationPoints=[];sampleImageReady=false;sampleGeometry=[];sampleQuality=[];resampleTargetIndex=null;sampleFocusPoint=null;gridSamplingPending=false;
  sequenceUndoStack=[];selectedCellIndex=null;
  $("cornerFineTune")?.classList.add("hidden");
@@ -834,7 +834,7 @@ async function openSavedMap(id){
    gridCorners=Array.isArray(state.gridCorners)?state.gridCorners.map(p=>({x:p.x,y:p.y})):[];
    gridRowOffsets=Array.isArray(state.gridRowOffsets)?[...state.gridRowOffsets]:[];
    gridColOffsets=Array.isArray(state.gridColOffsets)?[...state.gridColOffsets]:[];
-   gridAnalysisStats=gridRowOffsets.length||gridColOffsets.length?{adjusted:gridRowOffsets.filter(v=>Math.abs(v)>.001).length+gridColOffsets.filter(v=>Math.abs(v)>.001).length,mean:0}:null;
+   gridAnalysisStats=state.gridAnalysisStats?({...state.gridAnalysisStats}):gridRowOffsets.length||gridColOffsets.length?{adjusted:gridRowOffsets.filter(v=>Math.abs(v)>.001).length+gridColOffsets.filter(v=>Math.abs(v)>.001).length,mean:null}:null;
    updateGridAnalysisUi();initGridTool();
   };
   sourceImage.onerror=()=>{if(token===mapOpenToken)$("mapStatus").textContent="تصویر این نقشه باز نشد؛ ممکن است فایل پشتیبان ناقص باشد."};
