@@ -41,7 +41,32 @@ function renderColors(){
 renderColors();$("addColor").onclick=()=>{colors.push({name:"رنگ جدید",code:String(colors.length+1),hex:"#aa8877"});renderColors();renderSequence()};
 function loadSelectedImage(e){let f=e.target.files[0];if(!f)return;if(!f.type.startsWith("image/")){notify("لطفاً یک فایل تصویری انتخاب کن.");return}let reader=new FileReader();reader.onload=()=>{sourceImage=new Image();sourceImage.onload=()=>{$("empty").classList.add("hidden");$("imageArea").classList.remove("hidden");$("saveMap").disabled=false;drawImage();notify("تصویر «"+f.name+"» بارگذاری شد. محدوده را بررسی و ذخیره کن.");$("file").value="";$("cameraFile").value=""};sourceImage.onerror=()=>notify("خواندن تصویر ممکن نشد؛ یک عکس دیگر انتخاب کن.");sourceImage.src=reader.result};reader.onerror=()=>notify("فایل تصویر خوانده نشد.");reader.readAsDataURL(f)}
 $("openCamera").onclick=()=>$("cameraFile").click();$("openGallery").onclick=()=>$("file").click();$("file").onchange=loadSelectedImage;$("cameraFile").onchange=loadSelectedImage;
-function drawImage(){if(!sourceImage)return;let c=$("canvas"),ctx=c.getContext("2d"),w=sourceImage.naturalWidth,h=sourceImage.naturalHeight;c.width=w;c.height=h;ctx.drawImage(sourceImage,0,0,w,h);let x=+$("cropX").value/100*w,y=+$("cropY").value/100*h,r=+$("cropR").value/100*w,b=+$("cropB").value/100*h;ctx.fillStyle="rgba(20,25,20,.42)";ctx.fillRect(0,0,w,y);ctx.fillRect(0,y,x,h-y);ctx.fillRect(r,y,w-r,h-y);ctx.fillRect(x,b,r-x,h-b);ctx.strokeStyle="#e3b65e";ctx.lineWidth=Math.max(2,w/500);ctx.strokeRect(x,y,r-x,b-y)}
+
+let cornerMode=false,warpCorners=[];
+function drawImage(){
+ if(!sourceImage)return;
+ const c=$("canvas"),ctx=c.getContext("2d"),w=sourceImage.naturalWidth,h=sourceImage.naturalHeight;
+ c.width=w;c.height=h;ctx.drawImage(sourceImage,0,0,w,h);
+ let x=+$("cropX").value/100*w,y=+$("cropY").value/100*h,r=+$("cropR").value/100*w,b=+$("cropB").value/100*h;
+ ctx.fillStyle="rgba(20,25,20,.42)";ctx.fillRect(0,0,w,y);ctx.fillRect(0,y,x,h-y);ctx.fillRect(r,y,w-r,h-y);ctx.fillRect(x,b,r-x,h-b);
+ ctx.strokeStyle="#e3b65e";ctx.lineWidth=Math.max(2,w/500);ctx.strokeRect(x,y,r-x,b-y);
+ warpCorners.forEach((p,i)=>{ctx.fillStyle="#e33f32";ctx.beginPath();ctx.arc(p.x,p.y,Math.max(9,w/100),0,Math.PI*2);ctx.fill();ctx.fillStyle="#fff";ctx.font="bold "+Math.max(14,w/60)+"px sans-serif";ctx.fillText(String(i+1),p.x+12,p.y-12)});
+}
+function solveLinear(A,b){const n=b.length;for(let i=0;i<n;i++){let p=i;for(let j=i+1;j<n;j++)if(Math.abs(A[j][i])>Math.abs(A[p][i]))p=j;if(Math.abs(A[p][i])<1e-10)throw Error("نقاط انتخاب‌شده معتبر نیستند");[A[i],A[p]]=[A[p],A[i]];[b[i],b[p]]=[b[p],b[i]];let d=A[i][i];for(let k=i;k<n;k++)A[i][k]/=d;b[i]/=d;for(let j=0;j<n;j++)if(j!==i){let f=A[j][i];for(let k=i;k<n;k++)A[j][k]-=f*A[i][k];b[j]-=f*b[i]}}return b}
+function rectifyPerspective(){
+ if(warpCorners.length!==4)return;
+ try{
+  const [p0,p1,p2,p3]=warpCorners,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  let W=Math.round((dist(p0,p1)+dist(p3,p2))/2),H=Math.round((dist(p0,p3)+dist(p1,p2))/2),scale=Math.min(1,1300/Math.max(W,H));W=Math.max(2,Math.round(W*scale));H=Math.max(2,Math.round(H*scale));
+  const dst=[{x:0,y:0},{x:W-1,y:0},{x:W-1,y:H-1},{x:0,y:H-1}],A=[],B=[];
+  for(let i=0;i<4;i++){const {x,y}=dst[i],u=warpCorners[i].x,v=warpCorners[i].y;A.push([x,y,1,0,0,0,-u*x,-u*y]);B.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);B.push(v)}
+  const q=solveLinear(A,B),sc=document.createElement("canvas");sc.width=sourceImage.naturalWidth;sc.height=sourceImage.naturalHeight;const sx=sc.getContext("2d",{willReadFrequently:true});sx.drawImage(sourceImage,0,0);const input=sx.getImageData(0,0,sc.width,sc.height),out=document.createElement("canvas");out.width=W;out.height=H;const ox=out.getContext("2d"),od=ox.createImageData(W,H),d=od.data,s=input.data,sw=sc.width,sh=sc.height;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const z=q[6]*x+q[7]*y+1,u=(q[0]*x+q[1]*y+q[2])/z,v=(q[3]*x+q[4]*y+q[5])/z,ix=Math.max(0,Math.min(sw-1,Math.round(u))),iy=Math.max(0,Math.min(sh-1,Math.round(v))),si=(iy*sw+ix)*4,di=(y*W+x)*4;d[di]=s[si];d[di+1]=s[si+1];d[di+2]=s[si+2];d[di+3]=255}
+  ox.putImageData(od,0,0);const im=new Image();im.onload=()=>{sourceImage=im;warpCorners=[];cornerMode=false;$("rectifyStatus").textContent="تصویر صاف شد. حالا محدوده برش و ذخیره را انجام بده.";drawImage()};im.src=out.toDataURL("image/jpeg",.94);
+ }catch(e){$("rectifyStatus").textContent="اصلاح تصویر انجام نشد: "+e.message}
+}
+$("rectifyImage").onclick=()=>{if(!sourceImage){notify("ابتدا عکس نقشه را وارد کن.");return}cornerMode=true;warpCorners=[];$("rectifyStatus").textContent="چهار گوشه را به ترتیب بالا-چپ، بالا-راست، پایین-راست و پایین-چپ لمس کن.";drawImage()};
+$("canvas").addEventListener("click",e=>{if(!cornerMode)return;const c=$("canvas"),r=c.getBoundingClientRect();warpCorners.push({x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height});if(warpCorners.length===4)rectifyPerspective();else{$("rectifyStatus").textContent="گوشه "+warpCorners.length+" از 4 ثبت شد.";drawImage()}});
 ["cropX","cropY","cropR","cropB"].forEach(id=>$(id).oninput=drawImage);
 $("saveMap").onclick=()=>{let c=$("canvas"),x=+$("cropX").value/100*c.width,y=+$("cropY").value/100*c.height,r=+$("cropR").value/100*c.width,b=+$("cropB").value/100*c.height,out=document.createElement("canvas");out.width=Math.max(1,r-x);out.height=Math.max(1,b-y);out.getContext("2d").drawImage(sourceImage,x,y,out.width,out.height,0,0,out.width,out.height);state.image=out.toDataURL("image/jpeg",.92);state.rows=+$("rows").value;state.halfCols=+$("halfCols").value;localStorage.setItem("naqshkhan-state",JSON.stringify(state));notify("نقشه و تنظیمات روی همین دستگاه ذخیره شد.")};
 function firstHalf(){return $("sequence").value.split(",").map(x=>x.trim()).filter(Boolean)}
