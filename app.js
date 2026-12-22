@@ -54,7 +54,7 @@ function showCurrent(){let a=fullSequence(),c=colorByCode(a[index]||"");$("curre
 async function speakCurrent(){let a=fullSequence();if(!a.length)return;let c=colorByCode(a[index]);try{let clip=await getColorAudio(c.code);if(clip){let player=new Audio(URL.createObjectURL(clip));player.onended=()=>URL.revokeObjectURL(player.src);await player.play();$("voiceStatus").textContent="صدای ضبط‌شده رنگ "+c.name+" در حال پخش است.";return;}}catch(e){} $("currentColor").textContent="ردیف "+($("rowNo").value||1)+" · خانه "+(index+1)+" از "+a.length+" · "+c.name+" · شماره "+c.code;showCurrent();persistReader();if("speechSynthesis"in window){speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(c.name+"، شماره "+c.code);u.lang="fa-IR";u.rate=+$("speechRate").value||1;let voices=speechSynthesis.getVoices(),chosen=voices.find(v=>v.name===$("voiceSelect").value);if(chosen)u.voice=chosen;u.onstart=()=>$("voiceStatus").textContent="در حال پخش صدای راهنما…";u.onerror=()=>{$("voiceStatus").textContent="پخش صدا انجام نشد؛ صدای گوشی و پشتیبانی مرورگر را بررسی کن."};u.onend=()=>$("voiceStatus").textContent="آماده خواندن";speechSynthesis.speak(u)}else $("voiceStatus").textContent="این مرورگر قابلیت گفتار ندارد."}
 function stop(){if(timer)clearInterval(timer);timer=null;showCurrent()}
 $("start").onclick=()=>{stop();let delay=Math.max(.3,+$("interval").value||1.2)*1000;speakCurrent();timer=setInterval(()=>{if(index<fullSequence().length-1){index++;speakCurrent()}else if((+$("rowNo").value||1)<Math.max(1,+$("rows").value||state.rows||1)){$("rowNo").value=(+$("rowNo").value||1)+1;index=0;persistReader();speakCurrent()}else stop()},delay);showCurrent()};
-$("pause").onclick=stop;$("next").onclick=()=>{index=Math.min(fullSequence().length-1,index+1);speakCurrent()};$("prev").onclick=()=>{index=Math.max(0,index-1);speakCurrent()};$("repeat").onclick=speakCurrent;
+$("pause").onclick=stop;$("next").onclick=()=>{index=Math.min(fullSequence().length-1,index+1);await speakCurrent()};$("prev").onclick=()=>{index=Math.max(0,index-1);await speakCurrent()};$("repeat").onclick=speakCurrent;
 
 $("prevRow").onclick=()=>{stop();$("rowNo").value=Math.max(1,(+$("rowNo").value||1)-1);index=0;persistReader();renderSequence()};
 $("nextRow").onclick=()=>{stop();$("rowNo").value=Math.min(Math.max(1,+$("rows").value||state.rows||300),(+$("rowNo").value||1)+1);index=0;persistReader();renderSequence()};
@@ -123,19 +123,19 @@ function commandMatches(text){
  hits.sort((x,y)=>x.index-y.index);
  return hits.filter((h,i)=>!hits.slice(0,i).some(prev=>h.index<prev.index+prev.length));
 }
-function executeVoiceCommand(type){
+async function executeVoiceCommand(type){
  if(type==="next"){stop();index=Math.min(fullSequence().length-1,index+1);speakCurrent()}
  else if(type==="prev"){stop();index=Math.max(0,index-1);speakCurrent()}
- else if(type==="repeat"){speakCurrent()}
+ else if(type==="repeat"){await speakCurrent()}
  else if(type==="pause"){stop();if("speechSynthesis"in window)speechSynthesis.cancel()}
  else if(type==="resume"){if(!timer)$("start").click()}
  else if(type==="nextRow"){$("nextRow").click()}
  else if(type==="prevRow"){$("prevRow").click()}
 }
-function command(phrase){
+async function command(phrase){
  const hits=commandMatches(phrase);
  if(!hits.length){$("commandStatus").textContent="فرمانی تشخیص داده نشد: «"+phrase+"»";return}
- hits.forEach(h=>executeVoiceCommand(h.type));
+ for(const h of hits)await executeVoiceCommand(h.type);
  const labels={next:"خانه بعدی",prev:"خانه قبلی",repeat:"تکرار",pause:"توقف",resume:"ادامه",nextRow:"ردیف بعدی",prevRow:"ردیف قبلی"};
  $("commandStatus").textContent="فرمان‌های اجراشده: "+hits.map(h=>labels[h.type]).join("، ");
 }
