@@ -204,3 +204,10 @@ footer{text-align:center;color:#8b8e82;font-size:10px;padding:22px 12px 28px;bor
 .legend-row{background:#d69b55}.legend-col{background:#42a58a}
 .grid-caution{display:block;margin-top:8px;color:#8a7658;font-size:10px;line-height:1.8}
 @media(max-width:420px){.grid-tool{padding:11px}.grid-tool-head{flex-direction:column}}
+
+.grid-analysis{display:flex;flex-direction:column;gap:3px;margin:9px 0;padding:10px 12px;border:1px solid #dcded3;background:#fffefa;color:#526357;font-size:10px;line-height:1.8}
+.grid-analysis b{font-size:11px;color:#294536}
+.grid-analysis span{color:#778076}
+.grid-analysis.good{border-color:#b9cdb9;background:#edf3eb}
+.grid-analysis.warn{border-color:#e4c9a9;background:#f8f1e7}
+.grid-tool-actions button:disabled{opacity:.42}
