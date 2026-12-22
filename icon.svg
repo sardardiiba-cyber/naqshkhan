@@ -1,1 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#17251f"/><rect x="76" y="76" width="360" height="360" rx="38" fill="#244936" stroke="#d6ad66" stroke-width="14"/><path d="M116 176h280M116 256h280M116 336h280M176 116v280M256 116v280M336 116v280" stroke="#d6ad66" stroke-width="12" opacity=".8"/><path d="M256 164l92 92-92 92-92-92z" fill="#d6ad66"/><path d="M256 207l49 49-49 49-49-49z" fill="#17251f"/><circle cx="256" cy="256" r="13" fill="#fff2d6"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="76" fill="#20372c"/>
+<rect x="54" y="54" width="404" height="404" rx="24" fill="#e8e5d9" stroke="#b27d4b" stroke-width="12"/>
+<path d="M104 146H408M104 206H408M104 266H408M104 326H408M104 386H408M146 104V408M206 104V408M266 104V408M326 104V408M386 104V408" fill="none" stroke="#8c9a88" stroke-width="7" opacity=".8"/>
+<path d="M256 155L357 256L256 357L155 256Z" fill="#376b4b" stroke="#b27d4b" stroke-width="10"/>
+<path d="M256 204L308 256L256 308L204 256Z" fill="#e8e5d9"/>
+<circle cx="256" cy="256" r="13" fill="#b27d4b"/>
+</svg>
