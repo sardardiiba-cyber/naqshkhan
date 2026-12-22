@@ -722,12 +722,13 @@ async function openSavedMap(id){
  colors=Array.isArray(m.colors)?m.colors.map(c=>({...c})):colors;
  const totalRows=Math.max(1,+m.rows||300);
  state.completedRows=[...new Set((Array.isArray(m.completedRows)?m.completedRows:[]).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=totalRows))].sort((a,b)=>a-b);
- index=Math.max(0,Math.min(Math.max(0,fullSequence().length-1),Number.isFinite(+m.index)?+m.index:0));
- state.index=index;
  $("mapName").value=m.mapName||"";
  $("sequence").value=m.sequence||"";
  $("readMode").value=m.readMode||"mirror";
  $("direction").value=m.direction||"rtl";
+ // Clamp the saved position only after the selected map's own sequence and mode are active.
+ index=Math.max(0,Math.min(Math.max(0,fullSequence().length-1),Number.isFinite(+m.index)?+m.index:0));
+ state.index=index;
  $("rows").value=totalRows;
  $("halfCols").value=m.halfCols||100;
  $("rowNo").value=Math.max(1,Math.min(totalRows,+m.row||1));
