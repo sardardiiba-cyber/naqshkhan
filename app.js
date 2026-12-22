@@ -68,7 +68,15 @@ function rectifyPerspective(){
   for(let i=0;i<4;i++){const {x,y}=dst[i],u=warpCorners[i].x,v=warpCorners[i].y;A.push([x,y,1,0,0,0,-u*x,-u*y]);B.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);B.push(v)}
   const q=solveLinear(A,B),sc=document.createElement("canvas");sc.width=sourceImage.naturalWidth;sc.height=sourceImage.naturalHeight;const sx=sc.getContext("2d",{willReadFrequently:true});sx.drawImage(sourceImage,0,0);const input=sx.getImageData(0,0,sc.width,sc.height),out=document.createElement("canvas");out.width=W;out.height=H;const ox=out.getContext("2d"),od=ox.createImageData(W,H),d=od.data,s=input.data,sw=sc.width,sh=sc.height;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const z=q[6]*x+q[7]*y+1,u=(q[0]*x+q[1]*y+q[2])/z,v=(q[3]*x+q[4]*y+q[5])/z,ix=Math.max(0,Math.min(sw-1,Math.round(u))),iy=Math.max(0,Math.min(sh-1,Math.round(v))),si=(iy*sw+ix)*4,di=(y*W+x)*4;d[di]=s[si];d[di+1]=s[si+1];d[di+2]=s[si+2];d[di+3]=255}
-  ox.putImageData(od,0,0);const im=new Image();im.onload=()=>{sourceImage=im;warpCorners=[];cornerMode=false;$("rectifyStatus").textContent="تصویر صاف شد. حالا محدوده برش و ذخیره را انجام بده.";drawImage();updateImageComparison()};im.src=out.toDataURL("image/jpeg",.94);
+  ox.putImageData(od,0,0);
+  // جهت خروجی را با جهت عکس ورودی هماهنگ کن تا انتخاب گوشه‌های جابه‌جا، تصویر را ناخواسته ۹۰ درجه نچرخاند.
+  const sourceLandscape=sourceImage.naturalWidth>=sourceImage.naturalHeight,outputLandscape=W>=H;
+  let finalCanvas=out,wasRotated=false;
+  if(sourceLandscape!==outputLandscape){
+   const rotated=document.createElement("canvas");rotated.width=H;rotated.height=W;
+   const rc=rotated.getContext("2d");rc.translate(rotated.width,0);rc.rotate(Math.PI/2);rc.drawImage(out,0,0);finalCanvas=rotated;wasRotated=true;
+  }
+  const im=new Image();im.onload=()=>{sourceImage=im;warpCorners=[];cornerMode=false;$("rectifyStatus").textContent=wasRotated?"جهت تصویر برای حفظ حالت افقی/عمودی عکس اصلی اصلاح شد. حالا نتیجه را بررسی کن؛ اگر محدوده اشتباه است، به تصویر اصلی برگرد و چهار گوشه را دوباره انتخاب کن.":"تصویر صاف شد. حالا محدوده برش و ذخیره را انجام بده.";drawImage();updateImageComparison()};im.onerror=()=>{$("rectifyStatus").textContent="ساخت پیش‌نمایش تصویر اصلاح‌شده انجام نشد."};im.src=finalCanvas.toDataURL("image/jpeg",.94);
  }catch(e){$("rectifyStatus").textContent="اصلاح تصویر انجام نشد: "+e.message}
 }
 $("rectifyImage").onclick=()=>{if(!sourceImage){notify("ابتدا عکس نقشه را وارد کن.");return}cornerMode=true;warpCorners=[];$("rectifyStatus").textContent="چهار گوشه را به ترتیب بالا-چپ، بالا-راست، پایین-راست و پایین-چپ لمس کن.";drawImage()};
