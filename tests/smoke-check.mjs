@@ -25,7 +25,7 @@ const assetMatch = sw.match(/const ASSETS=\[([^\]]*)\]/);
 if (!assetMatch) throw new Error("Service worker asset list was not found.");
 const assets = [...assetMatch[1].matchAll(/["']([^"']+)["']/g)].map((m) => m[1]);
 for (const asset of assets) {
-  const localPath = asset.replace(/^\.\\//, "");
+  const localPath = asset.replace(/^\.\//, "");
   if (!fs.existsSync(localPath)) throw new Error("Missing offline asset: " + asset);
 }
 
