@@ -103,7 +103,7 @@ function applyCellColor(code){
  const target=mirror&&offset>=0?n-1-offset-(n%2?1:0):selectedCellIndex;
  if(target<0||target>=n)return;
  if(first[target]===code){renderCellEditor();return}
- sequenceUndoStack.push({sequence:$("sequence").value,index:index,sampledCodes:[...sampledCodes]});
+ sequenceUndoStack.push({sequence:$("sequence").value,index:index,sampledCodes:[...sampledCodes],sampleGeometry:sampleGeometry.map(g=>({...g})),sampleQuality:sampleQuality.map(q=>q?({...q,sample:[...q.sample]}):q)});
  if(sequenceUndoStack.length>30)sequenceUndoStack.shift();
  first[target]=code;$("sequence").value=first.join(",");index=selectedCellIndex;
  renderSequence();renderCellEditor();
@@ -124,7 +124,7 @@ $("resampleCellPoint").addEventListener("click",()=>{
 });
 $("undoCellEdit").addEventListener("click",()=>{
  const previous=sequenceUndoStack.pop();if(!previous)return;
- $("sequence").value=previous.sequence;index=previous.index;if(previous.sampledCodes)sampledCodes=[...previous.sampledCodes];renderSequence();renderCellEditor();
+ $("sequence").value=previous.sequence;index=previous.index;if(previous.sampledCodes)sampledCodes=[...previous.sampledCodes];if(previous.sampleGeometry)sampleGeometry=previous.sampleGeometry.map(g=>({...g}));if(previous.sampleQuality)sampleQuality=previous.sampleQuality.map(q=>q?({...q,sample:[...q.sample]}):q);renderSequence();renderCellEditor();renderSampleReview();drawSampleImage();
  $("currentColor").textContent="آخرین اصلاح رنگ بازگردانده شد.";
 });
 function updateReaderMap(){let box=$("readerMap"),img=$("readerMapImage");if(!state.image){box.classList.add("hidden");return}if(img.dataset.loaded!=="yes"){img.src=state.image;img.dataset.loaded="yes"}box.classList.remove("hidden");let rows=Math.max(1,+state.rows||300),row=Math.min(rows,Math.max(1,+$("rowNo").value||1)),total=Math.max(1,fullSequence().length),cell=Math.min(total-1,Math.max(0,index));let band=$("rowBand"),marker=$("cellMarker");band.style.top=((row-1)/rows*100)+"%";band.style.height=(100/rows)+"%";let fromRight=$("direction").value!=="ltr";let cellWidth=100/total;marker.style.width=cellWidth+"%";marker.style.left=(fromRight?(100-(cell+1)*cellWidth):(cell*cellWidth))+"%";marker.style.top=((row-1)/rows*100)+"%";marker.style.height=(100/rows)+"%"}
@@ -176,13 +176,17 @@ function rgb(hex){let h=hex.replace("#","");return [parseInt(h.slice(0,2),16),pa
 function hexOf(r,g,b){return "#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("")}
 
 // تشخیص کمکی رنگ یک ردیف با کالیبراسیون دو سر ردیف؛ بدون فرض اندازه ثابت تصویر
-let sampledCodes=[],calibrationPoints=[],sampleImageReady=false,sampleGeometry=[],resampleTargetIndex=null,sampleFocusPoint=null;
+let sampledCodes=[],calibrationPoints=[],sampleImageReady=false,sampleGeometry=[],sampleQuality=[],resampleTargetIndex=null,sampleFocusPoint=null;
 function drawSampleImage(){
  const c=$("sampleCanvas"); if(!c||!state.image)return;
  const im=new Image(); im.onload=()=>{c.width=im.naturalWidth;c.height=im.naturalHeight;const ctx=c.getContext("2d");ctx.drawImage(im,0,0);sampleImageReady=true;drawCalibrationMarkers();$("sampleStatus").textContent="تصویر آماده است. مرکز اولین خانه را در جهت خواندن لمس کن.";};im.onerror=()=>$("sampleStatus").textContent="تصویر ذخیره‌شده باز نشد؛ دوباره نقشه را ذخیره کن.";im.src=state.image;
 }
 function drawCalibrationMarkers(){
  const c=$("sampleCanvas");if(!c||!sampleImageReady)return;const ctx=c.getContext("2d"),r=Math.max(7,Math.min(c.width,c.height)*.012);
+ if(sampleGeometry.length){
+  ctx.save();ctx.beginPath();sampleGeometry.forEach((g,i)=>{if(i===0)ctx.moveTo(g.x,g.y);else ctx.lineTo(g.x,g.y)});ctx.strokeStyle="rgba(34,116,82,.85)";ctx.lineWidth=Math.max(2,r*.28);ctx.setLineDash([r*.8,r*.55]);ctx.stroke();ctx.setLineDash([]);
+  sampleGeometry.forEach((g,i)=>{const q=sampleQuality[i],bad=!q||q.distance>68||q.margin<12;ctx.beginPath();ctx.arc(g.x,g.y,Math.max(3,r*.48),0,Math.PI*2);ctx.fillStyle=bad?"#e34b3f":"#2d9c67";ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle="#fff";ctx.stroke();if(sampleGeometry.length<=60||i%5===0){ctx.fillStyle="#fff";ctx.font="bold "+Math.max(10,r*.9)+"px sans-serif";ctx.fillText(String(i+1),g.x+r*.55,g.y-r*.5)}});ctx.restore();
+ }
  calibrationPoints.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle="#e33f32";ctx.fill();ctx.lineWidth=Math.max(2,r*.25);ctx.strokeStyle="#fff";ctx.stroke();ctx.fillStyle="#fff";ctx.font="bold "+Math.max(12,r*1.3)+"px sans-serif";ctx.fillText(String(i+1),p.x+r+2,p.y-r-2)});
  if(sampleFocusPoint){ctx.beginPath();ctx.arc(sampleFocusPoint.x,sampleFocusPoint.y,r*1.35,0,Math.PI*2);ctx.strokeStyle="#ffb52e";ctx.lineWidth=Math.max(3,r*.4);ctx.stroke();ctx.fillStyle="#ffb52e";ctx.font="bold "+Math.max(13,r*1.4)+"px sans-serif";ctx.fillText("نمونه",sampleFocusPoint.x+r*1.5,sampleFocusPoint.y-r*1.2)}
 
@@ -197,21 +201,31 @@ function sampleAt(x,y,spacing=12,nx=0,ny=1){
   for(let i=0;i<d.length;i+=4){rr.push(d[i]);gg.push(d[i+1]);bb.push(d[i+2])}
  }
  const mid=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)],sample=[mid(rr),mid(gg),mid(bb)];
- let best=null,dist=Infinity;for(const color of colors){const q=rgb(color.hex),v=(sample[0]-q[0])**2+(sample[1]-q[1])**2+(sample[2]-q[2])**2;if(v<dist){dist=v;best=color}}
- return {color:best,distance:Math.sqrt(dist),sample};
+ let best=null,dist=Infinity,second=Infinity;for(const color of colors){const q=rgb(color.hex),v=(sample[0]-q[0])**2+(sample[1]-q[1])**2+(sample[2]-q[2])**2;if(v<dist){second=dist;dist=v;best=color}else if(v<second)second=v}
+ const distance=Math.sqrt(dist),secondDistance=Math.sqrt(second),margin=Number.isFinite(secondDistance)?secondDistance-distance:999;
+ return {color:best,distance,secondDistance,margin,sample};
+}
+function renderSampleReview(){
+ const summary=$("sampleReviewSummary"),list=$("sampleReviewList");if(!summary||!list)return;
+ if(!sampledCodes.length){summary.textContent="هنوز نمونه‌ای ثبت نشده است.";list.innerHTML="";return}
+ const bad=[];sampleQuality.forEach((q,i)=>{if(!q||q.distance>68||q.margin<12)bad.push(i)});
+ summary.textContent="تعداد خانه‌ها: "+sampledCodes.length+" · نیازمند بازبینی: "+bad.length+" · سبز: اطمینان بهتر، قرمز: اطمینان کمتر (تقریبی)";
+ const show=bad.length?bad.slice(0,60):sampledCodes.map((_,i)=>i).slice(0,30);list.innerHTML="";
+ show.forEach(i=>{const b=document.createElement("button");b.type="button";b.className="sample-review-cell"+((!sampleQuality[i]||sampleQuality[i].distance>68||sampleQuality[i].margin<12)?" needs-review":"");b.textContent="خانه "+(i+1)+" · "+colorByCode(sampledCodes[i]).name;b.dataset.sampleIndex=String(i);b.onclick=()=>{selectedCellIndex=i;index=i;renderSequence();renderCellEditor();$("sampleStatus").textContent="خانه "+(i+1)+" انتخاب شد؛ می‌توانی رنگ یا محل نمونه‌برداری را اصلاح کنی."};list.append(b)});
+ if(bad.length>60){const note=document.createElement("small");note.textContent="فقط ۶۰ خانه اولِ نیازمند بازبینی نمایش داده شده‌اند؛ سایر خانه‌ها را از توالی رنگی انتخاب کن.";list.append(note)}
 }
 function pointFromEvent(e){const c=$("sampleCanvas"),r=c.getBoundingClientRect();return {x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height}}
 function finishCalibratedRow(){
  const [a,m,b]=calibrationPoints,n=Math.max(1,Math.min(500,+$("halfCols").value||1));sampledCodes=[];
  const control={x:2*m.x-(a.x+b.x)/2,y:2*m.y-(a.y+b.y)/2};
- const uncertain=[];sampleGeometry=[];
+ const uncertain=[];sampleGeometry=[];sampleQuality=[];
  for(let i=0;i<n;i++){
   const t=n===1?0:i/(n-1),u=1-t,x=u*u*a.x+2*u*t*control.x+t*t*b.x,y=u*u*a.y+2*u*t*control.y+t*t*b.y;
   const dx=2*u*(control.x-a.x)+2*t*(b.x-control.x),dy=2*u*(control.y-a.y)+2*t*(b.y-control.y),len=Math.hypot(dx,dy)||1;
   const spacing=Math.max(4,len/Math.max(1,n-1)),nx=-dy/len,ny=dx/len;
-  const hit=sampleAt(x,y,spacing,nx,ny);sampledCodes.push(hit.color.code);sampleGeometry.push({x,y,spacing,nx,ny});if(hit.distance>68)uncertain.push(i+1);
+  const hit=sampleAt(x,y,spacing,nx,ny);sampledCodes.push(hit.color.code);sampleGeometry.push({x,y,spacing,nx,ny});sampleQuality.push({distance:hit.distance,margin:hit.margin,sample:hit.sample});if(hit.distance>68||hit.margin<12)uncertain.push(i+1);
  }
- $("sequence").value=sampledCodes.join(",");index=0;renderSequence();
+ $("sequence").value=sampledCodes.join(",");index=0;renderSequence();renderSampleReview();
  $("sampleStatus").textContent="نمونه‌برداری چندناحیه‌ای "+n+" خانه انجام شد. "+(uncertain.length?"خانه‌های مشکوک: "+uncertain.slice(0,30).join("، ")+(uncertain.length>30?" و "+(uncertain.length-30)+" مورد دیگر":"")+". رنگ این خانه‌ها را دستی بررسی کن.":"فاصله رنگ‌ها مناسب بود؛ با این حال نتیجه را با تصویر مقایسه کن.")+" آستانه مشکوک بودن تقریبی است و به نور عکس وابسته است.";
  calibrationPoints=[];drawSampleImage();
 }
@@ -223,8 +237,8 @@ $("sampleCanvas")?.addEventListener("click",e=>{
   const target=offset>=0?n-1-offset-(n%2?1:0):fullIndex;
   if(target<0||target>=n||!sampleGeometry[target]){$("sampleStatus").textContent="اطلاعات نمونه این خانه موجود نیست؛ تشخیص ردیف را دوباره انجام بده.";resampleTargetIndex=null;return}
   const g=sampleGeometry[target],hit=sampleAt(p.x,p.y,g.spacing,g.nx,g.ny);
-  sequenceUndoStack.push({sequence:$("sequence").value,index:index,sampledCodes:[...sampledCodes]});if(sequenceUndoStack.length>30)sequenceUndoStack.shift();
-  sampledCodes[target]=hit.color.code;sampleFocusPoint={x:p.x,y:p.y};$("sequence").value=sampledCodes.join(",");selectedCellIndex=fullIndex;index=fullIndex;resampleTargetIndex=null;renderSequence();renderCellEditor();
+  sequenceUndoStack.push({sequence:$("sequence").value,index:index,sampledCodes:[...sampledCodes],sampleGeometry:sampleGeometry.map(g=>({...g})),sampleQuality:sampleQuality.map(q=>q?({...q,sample:[...q.sample]}):q)});if(sequenceUndoStack.length>30)sequenceUndoStack.shift();
+  sampledCodes[target]=hit.color.code;sampleGeometry[target]={...g,x:p.x,y:p.y};sampleQuality[target]={distance:hit.distance,margin:hit.margin,sample:hit.sample};sampleFocusPoint={x:p.x,y:p.y};$("sequence").value=sampledCodes.join(",");selectedCellIndex=fullIndex;index=fullIndex;resampleTargetIndex=null;renderSequence();renderCellEditor();drawSampleImage();renderSampleReview();
   $("sampleStatus").textContent="خانه "+(fullIndex+1)+" از نقطه انتخاب‌شده دوباره نمونه‌گیری شد: "+hit.color.name+"، شماره "+hit.color.code+". اگر هنوز دقیق نیست، نقطه دیگری را امتحان کن.";
   return;
  }
@@ -234,9 +248,9 @@ $("sampleCanvas")?.addEventListener("click",e=>{
  else finishCalibratedRow();
 });
 function updateSampleAreaLabel(){const v=+$("sampleArea").value;$("sampleAreaValue").textContent=(v<=35?"کوچک":v<=65?"متوسط":"بزرگ")+" ("+v+"٪)"}$("sampleArea").addEventListener("input",updateSampleAreaLabel);updateSampleAreaLabel();
-$("beginSampling").onclick=()=>{if(!state.image){$("sampleStatus").textContent="ابتدا عکس نقشه را در بخش نقشه ذخیره کن.";return}sampledCodes=[];sampleGeometry=[];calibrationPoints=[];resampleTargetIndex=null;sampleFocusPoint=null;sampleImageReady=false;$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="در حال آماده‌کردن تصویر…";drawSampleImage()};
+$("beginSampling").onclick=()=>{if(!state.image){$("sampleStatus").textContent="ابتدا عکس نقشه را در بخش نقشه ذخیره کن.";return}sampledCodes=[];sampleGeometry=[];sampleQuality=[];calibrationPoints=[];resampleTargetIndex=null;sampleFocusPoint=null;sampleImageReady=false;renderSampleReview();$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="در حال آماده‌کردن تصویر…";drawSampleImage()};
 $("undoSample").onclick=()=>{if(sampledCodes.length){sampledCodes.pop();$("sequence").value=sampledCodes.join(",");renderSequence();$("sampleStatus").textContent="آخرین خانه از توالی حذف شد."}else $("sampleStatus").textContent="هنوز توالی‌ای برای حذف وجود ندارد."};
-$("clearSamples").onclick=()=>{sampledCodes=[];sampleGeometry=[];calibrationPoints=[];resampleTargetIndex=null;sampleFocusPoint=null;$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="توالی پاک شد."};
+$("clearSamples").onclick=()=>{sampledCodes=[];sampleGeometry=[];sampleQuality=[];calibrationPoints=[];resampleTargetIndex=null;sampleFocusPoint=null;$("sequence").value="";renderSampleReview();index=0;renderSequence();$("sampleStatus").textContent="توالی پاک شد."};
 
 function loadVoices(){if(!("speechSynthesis"in window)){$("voiceStatus").textContent="مرورگر این دستگاه قابلیت پخش گفتار را ندارد.";return}const list=speechSynthesis.getVoices(),sel=$("voiceSelect"),old=sel.value;sel.innerHTML='<option value="">انتخاب خودکار صدای دستگاه</option>';list.forEach(v=>{const o=document.createElement("option");o.value=v.name;o.textContent=v.name+" ("+v.lang+")";sel.append(o)});const fa=list.find(v=>/^fa([_-]|$)/i.test(v.lang));if(old&&list.some(v=>v.name===old))sel.value=old;else if(fa)sel.value=fa.name;$("voiceStatus").textContent=list.length?(fa?"صدای فارسی دستگاه آماده است.":"صدای فارسی پیدا نشد؛ صدای پیش‌فرض دستگاه امتحان می‌شود."):"فهرست صداها هنوز بارگذاری نشده؛ دوباره آزمایش کن."}
 if("speechSynthesis"in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
