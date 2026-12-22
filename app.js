@@ -818,9 +818,9 @@ $("backupFile").onchange=async e=>{
    if(m.completedRows!==undefined&&(!Array.isArray(m.completedRows)||m.completedRows.some(n=>!finiteIn(n,1,rows)||!Number.isInteger(n))))return false;
    if(m.colors!==undefined&&(!Array.isArray(m.colors)||!m.colors.length||!unique(m.colors,"code")||m.colors.some(c=>typeof c.name!=="string"||typeof c.code!=="string"||!c.code.trim()||typeof c.hex!=="string"||!/^#[0-9a-f]{6}$/i.test(c.hex))))return false;
    if(m.gridCorners!==undefined&&(!Array.isArray(m.gridCorners)||(m.gridCorners.length!==0&&m.gridCorners.length!==4)||m.gridCorners.some(p=>!p||!finiteIn(p.x,0,100000)||!finiteIn(p.y,0,100000))))return false;
-   for(const key of ["gridRowOffsets","gridColOffsets"])if(m[key]!==undefined&&(!Array.isArray(m[key])||m[key].length>501||m[key].some(v=>!finiteIn(v,-1,1))))return false;
-   if(m.gridAnalysisStats!==undefined&&m.gridAnalysisStats!==null&&(!m.gridAnalysisStats||typeof m.gridAnalysisStats!=="object"||!finiteIn(m.gridAnalysisStats.adjusted,0,2000)||!Number.isInteger(m.gridAnalysisStats.adjusted)||(m.gridAnalysisStats.mean!==null&&!finiteIn(m.gridAnalysisStats.mean,0,100000))))return false;
-   if(m.readMode!==undefined&&!["mirror","normal"].includes(m.readMode))return false;
+   for(const [key,maxLength] of [["gridRowOffsets",501],["gridColOffsets",1001]])if(m[key]!==undefined&&(!Array.isArray(m[key])||m[key].length>maxLength||m[key].some(v=>!finiteIn(v,-1,1))))return false;
+   if(m.gridAnalysisStats!==undefined&&m.gridAnalysisStats!==null&&(!m.gridAnalysisStats||typeof m.gridAnalysisStats!=="object"||!finiteIn(m.gridAnalysisStats.adjusted,0,2000)||!Number.isInteger(m.gridAnalysisStats.adjusted)||(m.gridAnalysisStats.mean!==undefined&&m.gridAnalysisStats.mean!==null&&!finiteIn(m.gridAnalysisStats.mean,0,100000))))return false;
+   if(m.readMode!==undefined&&!["mirror","once"].includes(m.readMode))return false;
    if(m.direction!==undefined&&!["rtl","ltr"].includes(m.direction))return false;
    return true;
   };
