@@ -600,10 +600,11 @@ function startRecognition(){
    if(e.error==="not-allowed"||e.error==="service-not-allowed"||e.error==="audio-capture"){stopRecognition(messages[e.error]);return}
    if(messages[e.error])$("commandStatus").textContent=messages[e.error];
    else $("commandStatus").textContent="اختلال تشخیص گفتار ("+e.error+")؛ در صورت امکان دوباره تلاش می‌کنم.";
+   if(e.error==="network")recognitionRetryDelay=Math.min(8000,Math.max(1800,recognitionRetryDelay*2));
   };
   rec.onend=()=>{
    if(rec!==recognition)return;recognitionStarting=false;
-   if(listening&&!voiceCommandBusy&&!recognitionRestartTimer)recognitionRestartTimer=setTimeout(()=>{recognitionRestartTimer=null;if(listening&&!voiceCommandBusy&&!recognitionStarting){recognition=null;startRecognition()}},800);
+   if(listening&&!voiceCommandBusy&&!recognitionRestartTimer)recognitionRestartTimer=setTimeout(()=>{recognitionRestartTimer=null;if(listening&&!voiceCommandBusy&&!recognitionStarting){recognition=null;startRecognition()}},recognitionRetryDelay);
    else if(!listening){recognition=null;$("listen").textContent="فعال‌سازی میکروفون"}
   };
   rec.start();
