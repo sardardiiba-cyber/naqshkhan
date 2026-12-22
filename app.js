@@ -33,7 +33,7 @@ function hexOf(r,g,b){return "#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.rou
 let sampledCodes=[];
 function drawSampleImage(){
  const c=$("sampleCanvas"); if(!c||!state.image)return;
- const im=new Image(); im.onload=()=>{c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext("2d").drawImage(im,0,0);}; im.src=state.image;
+ const im=new Image(); im.onload=()=>{c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext("2d").drawImage(im,0,0);$("sampleStatus").textContent="تصویر آماده است؛ حالا مرکز خانه‌ها را یکی‌یکی لمس کن.";}; im.src=state.image;
 }
 function sampleAt(x,y){
  const c=$("sampleCanvas"),ctx=c.getContext("2d",{willReadFrequently:true});
@@ -49,7 +49,7 @@ $("sampleCanvas")?.addEventListener("click",e=>{
  const found=sampleAt(x,y);if(!found){$("sampleStatus").textContent="ابتدا رنگ‌ها را تعریف کن.";return}
  sampledCodes.push(found.code);$("sequence").value=sampledCodes.join(",");index=0;renderSequence();$("sampleStatus").textContent="خانه "+sampledCodes.length+": "+found.name+" ثبت شد. برای خانه بعدی روی مرکز آن بزن.";
 });
-$("beginSampling").onclick=()=>{if(!state.image){$("sampleStatus").textContent="ابتدا عکس نقشه را ذخیره کن.";return}sampledCodes=firstHalf();drawSampleImage();$("sampleStatus").textContent="روی مرکز خانه‌های نیمه اول، به‌ترتیب از جهت انتخاب‌شده بزن. هر لمس یک خانه را ثبت می‌کند."};
+$("beginSampling").onclick=()=>{if(!state.image){$("sampleStatus").textContent="ابتدا عکس نقشه را ذخیره کن.";return}sampledCodes=[];$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="در حال آماده‌کردن تصویر…";drawSampleImage();};
 $("undoSample").onclick=()=>{sampledCodes.pop();$("sequence").value=sampledCodes.join(",");index=0;renderSequence();$("sampleStatus").textContent="آخرین خانه حذف شد."};
 $("clearSamples").onclick=()=>{sampledCodes=[];$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="توالی نمونه‌برداری پاک شد."};
 
