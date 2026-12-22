@@ -523,54 +523,87 @@ function speakTest(){
 }
 $("testVoice").onclick=async()=>{let code=colors[0]?.code;if(code){try{let clip=await getColorAudio(code);if(clip){let a=new Audio(URL.createObjectURL(clip));a.onended=()=>URL.revokeObjectURL(a.src);await a.play();$("voiceStatus").textContent="صدای اختصاصی رنگ "+colors[0].name+" پخش شد.";return}}catch(e){}}speakTest()};
 $("groupMode").onchange=()=>{index=0;renderSequence();persistReader()};$("groupSize").onchange=()=>{index=0;renderSequence();persistReader()};$("sequence").oninput=()=>{index=0;renderSequence()};$("readMode").onchange=()=>{index=0;renderSequence()};$("rowNo").onchange=()=>{state.row=+$("rowNo").value;persistReader();showCurrent()};$("direction").onchange=()=>{state.direction=$("direction").value;persistReader();updateReaderMap()};renderSequence();
-let listening=false,recognitionStarting=false;
-function commandMatches(text){
- const t=text.replace(/[،,.؛؟!]/g," ").replace(/\s+/g," ").trim();
- const hits=[];
- const add=(type,re)=>{let m;re.lastIndex=0;while((m=re.exec(t))!==null)hits.push({type,index:m.index,length:m[0].length})};
- add("nextRow",/ردیف\s*(بعدی|جلو|بعد)/g);
- add("prevRow",/ردیف\s*(قبلی|قبل)/g);
- add("prev",/(?:خانه\s*قبلی|برگرد|یک\s*خانه\s*عقب)/g);
- add("repeat",/(?:تکرار|دوباره|همین\s*خانه)/g);
- add("pause",/(?:توقف|ایست|صبر\s*کن|مکث)/g);
- add("resume",/(?:ادامه|شروع\s*کن|راه\s*بیفت)/g);
- add("next",/(?:خانه\s*بعدی|جلوتر)/g);
- const nextWord=($( "nextWord").value||"بعدی").trim();
- if(nextWord){let at=0,pos;while((pos=t.indexOf(nextWord,at))!==-1){hits.push({type:"next",index:pos,length:nextWord.length});at=pos+nextWord.length}}
- hits.sort((x,y)=>x.index-y.index);
- return hits.filter((h,i)=>!hits.slice(0,i).some(prev=>h.index<prev.index+prev.length));
+let listening=false,recognitionStarting=false,recognition=null,recognitionRestartTimer=null,commandQueue=Promise.resolve(),lastVoiceCommandAt=0;
+function normalizeVoiceText(value){
+ return String(value||"").toLowerCase()
+  .replace(/[ي]/g,"ی").replace(/[ك]/g,"ک").replace(/[ۀة]/g,"ه")
+  .replace(/[\u064B-\u065F\u0670\u0640]/g,"")
+  .replace(/[،,.؛؟!؟:؛«»"']/g," ")
+  .replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+  .replace(/\u200c/g," ").replace(/\s+/g," ").trim();
+}
+function commandMatches(phrase){
+ const t=normalizeVoiceText(phrase),hits=[];
+ const patterns=[
+  ["nextRow",/(?:ردیف\s*(?:بعدی|جلو|بعد)|برو\s*ردیف\s*بعد)/g],
+  ["prevRow",/(?:ردیف\s*(?:قبلی|قبل)|برو\s*ردیف\s*قبل)/g],
+  ["prev",/(?:خانه\s*قبلی|قبلی|برگرد|یک\s*خانه\s*عقب|عقب)/g],
+  ["repeat",/(?:تکرار|دوباره|همین\s*خانه|از\s*اول\s*بخوان)/g],
+  ["pause",/(?:توقف|ایست|صبر\s*کن|مکث|ساکت\s*شو|قطع\s*کن)/g],
+  ["resume",/(?:ادامه|شروع\s*کن|راه\s*بیفت|ادامه\s*بده)/g],
+  ["next",/(?:خانه\s*بعدی|بعدی|جلوتر|برو\s*جلو|بعد\s*برو)/g]
+ ];
+ for(const [type,re] of patterns){let m;while((m=re.exec(t))!==null)hits.push({type,index:m.index,length:m[0].length,score:m[0].length+(/[\s]/.test(m[0])?2:0)})}
+ const custom=normalizeVoiceText($("nextWord").value);
+ if(custom&&custom.length>=2){const escaped=custom.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),re=new RegExp("(?:^|\\s)"+escaped+"(?=\\s|$)","g");let m;while((m=re.exec(t))!==null)hits.push({type:"next",index:m.index,length:m[0].length,score:m[0].length})}
+ hits.sort((a,b)=>b.score-a.score||a.index-b.index);
+ return hits.length?[hits[0]]:[];
 }
 async function executeVoiceCommand(type){
- if(type==="next"){stop();index=Math.min(fullSequence().length-1,index+spokenCount);await speakCurrent()}
+ if(type==="next"){stop();index=Math.min(Math.max(0,fullSequence().length-1),index+Math.max(1,spokenCount));await speakCurrent()}
  else if(type==="prev"){stop();index=Math.max(0,index-1);await speakCurrent()}
  else if(type==="repeat"){await speakCurrent()}
- else if(type==="pause"){stop();if("speechSynthesis"in window)speechSynthesis.cancel()}
+ else if(type==="pause"){stop()}
  else if(type==="resume"){if(!timer)$("start").click()}
- else if(type==="nextRow"){$("nextRow").click()}
- else if(type==="prevRow"){$("prevRow").click()}
+ else if(type==="nextRow")$("nextRow").click();
+ else if(type==="prevRow")$("prevRow").click();
 }
 async function command(phrase){
  const hits=commandMatches(phrase);
- if(!hits.length){$("commandStatus").textContent="فرمانی تشخیص داده نشد: «"+phrase+"»";return}
- for(const h of hits)await executeVoiceCommand(h.type);
- const labels={next:"خانه بعدی",prev:"خانه قبلی",repeat:"تکرار",pause:"توقف",resume:"ادامه",nextRow:"ردیف بعدی",prevRow:"ردیف قبلی"};
- $("commandStatus").textContent="فرمان‌های اجراشده: "+hits.map(h=>labels[h.type]).join("، ");
+ if(!hits.length){$("commandStatus").textContent="عبارت شنیده‌شده: «"+phrase+"»؛ فرمان شناخته‌شده‌ای پیدا نشد.";return}
+ await executeVoiceCommand(hits[0].type);
+ const labels={next:"خانه بعدی",prev:"خانه قبلی",repeat:"تکرار خانه",pause:"توقف خواندن",resume:"ادامه خواندن",nextRow:"ردیف بعدی",prevRow:"ردیف قبلی"};
+ $("commandStatus").textContent="شنیده شد: «"+phrase+"» · اجرا شد: "+labels[hits[0].type];
+}
+function stopRecognition(message){
+ listening=false;recognitionStarting=false;
+ if(recognitionRestartTimer){clearTimeout(recognitionRestartTimer);recognitionRestartTimer=null}
+ if(recognition){const old=recognition;recognition=null;try{old.onend=null;old.stop()}catch(e){}}
+ $("listen").textContent="فعال‌سازی میکروفون";
+ if(message)$("commandStatus").textContent=message;
 }
 function startRecognition(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){$("commandStatus").textContent="تشخیص گفتار در این مرورگر پشتیبانی نمی‌شود؛ از Chrome استفاده کن.";listening=false;return}
- if(recognitionStarting||!listening)return;
+ if(!SR){stopRecognition("تشخیص گفتار فارسی در این مرورگر در دسترس نیست. از Chrome به‌روز استفاده کن.");return}
+ if(!listening||recognitionStarting)return;
  try{
-  recognition=new SR();recognition.lang="fa-IR";recognition.continuous=true;recognition.interimResults=false;recognition.maxAlternatives=3;
-  recognition.onstart=()=>{recognitionStarting=true;$("listen").textContent="میکروفون فعال است · خاموش‌کردن";$("commandStatus").textContent="گوش می‌دهم؛ می‌توانی چند فرمان را پشت سر هم بگویی."};
-  recognition.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal){const phrase=e.results[i][0].transcript;if(phrase.trim())commandQueue=commandQueue.then(()=>command(phrase)).catch(()=>{});}}};
-  recognition.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){listening=false;recognitionStarting=false;$("listen").textContent="فعال‌سازی میکروفون";$("commandStatus").textContent="اجازه میکروفون داده نشده است؛ دسترسی میکروفون مرورگر را فعال کن."}else $("commandStatus").textContent="اختلال موقت در تشخیص صدا؛ تلاش برای اتصال دوباره…"};
-  recognition.onend=()=>{recognitionStarting=false;if(listening){setTimeout(()=>{if(listening)startRecognition()},450)}else{$("listen").textContent="فعال‌سازی میکروفون"}};
-  recognition.start();
- }catch(e){recognitionStarting=false;if(listening)setTimeout(startRecognition,700)}
+  const rec=new SR();recognition=rec;rec.lang="fa-IR";rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=5;
+  rec.onstart=()=>{if(rec!==recognition)return;recognitionStarting=true;$("listen").textContent="میکروفون فعال است · خاموش‌کردن";$("commandStatus").textContent="گوش می‌دهم؛ فرمان را کوتاه و واضح بگو."};
+  rec.onresult=e=>{
+   for(let i=e.resultIndex;i<e.results.length;i++){
+    const result=e.results[i];if(!result.isFinal)continue;
+    let best="",bestScore=-1;
+    for(let j=0;j<result.length;j++){const phrase=result[j].transcript||"",hits=commandMatches(phrase),score=hits.length?hits[0].score:0;if(score>bestScore){best=phrase;bestScore=score}}
+    if(best.trim()){commandQueue=commandQueue.then(()=>command(best)).catch(err=>{$("commandStatus").textContent="اجرای فرمان با خطا روبه‌رو شد: "+(err?.message||"خطای نامشخص")})}
+   }
+  };
+  rec.onerror=e=>{
+   if(rec!==recognition)return;
+   const messages={"not-allowed":"اجازه میکروفون داده نشده؛ مجوز میکروفون سایت را در تنظیمات مرورگر فعال کن.","service-not-allowed":"سرویس تشخیص گفتار اجازه اجرا ندارد؛ مجوز سایت و اتصال اینترنت را بررسی کن.","audio-capture":"میکروفون گوشی در دسترس نیست یا برنامه دیگری از آن استفاده می‌کند.","no-speech":"صدایی دریافت نشد؛ نزدیک‌تر و واضح‌تر صحبت کن.","network":"سرویس تشخیص گفتار به اینترنت وصل نشد.","aborted":"تشخیص گفتار متوقف شد."};
+   if(e.error==="not-allowed"||e.error==="service-not-allowed"||e.error==="audio-capture"){stopRecognition(messages[e.error]);return}
+   if(messages[e.error])$("commandStatus").textContent=messages[e.error];
+   else $("commandStatus").textContent="اختلال تشخیص گفتار ("+e.error+")؛ در صورت امکان دوباره تلاش می‌کنم.";
+  };
+  rec.onend=()=>{
+   if(rec!==recognition)return;recognitionStarting=false;
+   if(listening&&!recognitionRestartTimer)recognitionRestartTimer=setTimeout(()=>{recognitionRestartTimer=null;if(listening&&!recognitionStarting){recognition=null;startRecognition()}},800);
+   else if(!listening){recognition=null;$("listen").textContent="فعال‌سازی میکروفون"}
+  };
+  rec.start();
+ }catch(e){recognitionStarting=false;recognition=null;if(listening){$("commandStatus").textContent="شروع میکروفون ممکن نشد؛ دوباره دکمه فعال‌سازی را بزن.";}}
 }
-$("listen").onclick=()=>{listening=true;startRecognition()};
-$("stopListen").onclick=()=>{listening=false;recognitionStarting=false;if(recognition){try{recognition.stop()}catch(e){}}$("listen").textContent="فعال‌سازی میکروفون";$("commandStatus").textContent="میکروفون خاموش شد."};
+$("listen").onclick=()=>{if(listening){stopRecognition("میکروفون خاموش شد.");return}listening=true;startRecognition()};
+$("stopListen").onclick=()=>stopRecognition("میکروفون خاموش شد.");
 
 function blobToDataURL(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(blob)})}
 function dataURLToBlob(url){const [head,data]=url.split(",");const mime=(head.match(/data:([^;]+)/)||[])[1]||"application/octet-stream";const bin=atob(data);const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new Blob([bytes],{type:mime})}
