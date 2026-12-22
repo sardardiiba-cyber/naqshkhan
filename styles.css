@@ -228,3 +228,5 @@ footer{text-align:center;color:#8b8e82;font-size:10px;padding:22px 12px 28px;bor
 .grid-canvas{touch-action:pan-y;cursor:crosshair}
 .corner-fine{position:relative;z-index:2;box-shadow:0 3px 14px rgba(0,0,0,.07)}
 .corner-fine canvas{background:#f4f1e8;touch-action:none}
+
+.diagnostic-results{margin-top:10px}.diagnostic-list{list-style:none;padding:0;margin:0;display:grid;gap:7px}.diagnostic-list li{display:flex;flex-direction:column;gap:3px;padding:9px 11px;border:1px solid var(--line);background:#fffefa;font-size:11px;line-height:1.8}.diagnostic-list li b{font-size:11px}.diagnostic-list li span{color:var(--muted)}.diagnostic-ok b{color:#2e6947}.diagnostic-warn b{color:#94653b}
