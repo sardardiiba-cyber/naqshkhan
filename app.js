@@ -79,33 +79,54 @@ function rectifyPerspective(){
   const im=new Image();im.onload=()=>{sourceImage=im;warpCorners=[];cornerMode=false;$("rectifyStatus").textContent=wasRotated?"جهت تصویر برای حفظ حالت افقی/عمودی عکس اصلی اصلاح شد. حالا نتیجه را بررسی کن؛ اگر محدوده اشتباه است، به تصویر اصلی برگرد و چهار گوشه را دوباره انتخاب کن.":"تصویر صاف شد. حالا محدوده برش و ذخیره را انجام بده.";drawImage();updateImageComparison()};im.onerror=()=>{$("rectifyStatus").textContent="ساخت پیش‌نمایش تصویر اصلاح‌شده انجام نشد."};im.src=finalCanvas.toDataURL("image/jpeg",.94);
  }catch(e){$("rectifyStatus").textContent="اصلاح تصویر انجام نشد: "+e.message}
 }
-$("rectifyImage").onclick=()=>{if(!sourceImage){notify("ابتدا عکس نقشه را وارد کن.");return}cornerMode=true;warpCorners=[];$("rectifyStatus").textContent="چهار گوشه را به ترتیب بالا-چپ، بالا-راست، پایین-راست و پایین-چپ لمس کن.";drawImage()};
+$("rectifyImage").onclick=()=>{if(!sourceImage){notify("ابتدا عکس نقشه را وارد کن.");return}cornerMode=true;cornerFineTarget="warp";warpCorners=[];$("rectifyStatus").textContent="گوشه بالا-چپ را تقریبی لمس کن؛ سپس در ذره‌بین دقیق و تأیید کن.";drawImage()};
 $("restoreOriginal").onclick=async()=>{try{const blob=originalImageBlob||await getOriginalImage();if(!blob){$("rectifyStatus").textContent="نسخه اصلی ذخیره‌شده‌ای پیدا نشد؛ عکس را دوباره از گالری وارد کن.";return}originalImageBlob=blob;sourceImage=await showImageBlob(blob);warpCorners=[];cornerMode=false;["cropX","cropY"].forEach(id=>$(id).value=0);["cropR","cropB"].forEach(id=>$(id).value=100);drawImage();updateImageComparison();$("rectifyStatus").textContent="به تصویر اصلی برگشتی؛ اصلاح قبلی روی آن اعمال نشده است."}catch(e){$("rectifyStatus").textContent="بازیابی تصویر اصلی ممکن نشد: "+e.message}};
-let cornerFineIndex=-1;
+let cornerFineIndex=-1,cornerFineTarget="warp";
 function renderCornerFineTune(){
  const panel=$("cornerFineTune"),preview=$("cornerMagnifier");if(!panel||!preview)return;
- const active=cornerMode&&warpCorners.length>0&&warpCorners.length<=4;panel.classList.toggle("hidden",!active);
- if(!active)return;
- cornerFineIndex=warpCorners.length-1;
- const p=warpCorners[cornerFineIndex],ctx=preview.getContext("2d"),size=preview.width,zoom=5,sw=size/zoom;
+ const list=cornerFineTarget==="grid"?gridCorners:warpCorners,img=cornerFineTarget==="grid"?gridImage:sourceImage;
+ const active=(cornerFineTarget==="grid"?gridPickMode:cornerMode)&&list.length>0&&list.length<=4&&img&&img.naturalWidth;
+ panel.classList.toggle("hidden",!active);if(!active)return;
+ cornerFineIndex=list.length-1;const p=list[cornerFineIndex],ctx=preview.getContext("2d"),size=preview.width,zoom=8,sw=Math.max(8,size/zoom);
  ctx.clearRect(0,0,size,size);ctx.fillStyle="#eee";ctx.fillRect(0,0,size,size);
- const sx=Math.max(0,Math.min(sourceImage.naturalWidth-sw,p.x-sw/2)),sy=Math.max(0,Math.min(sourceImage.naturalHeight-sw,p.y-sw/2));
- ctx.drawImage(sourceImage,sx,sy,sw,sw,0,0,size,size);
- const px=(p.x-sx)*zoom,py=(p.y-sy)*zoom;
- ctx.strokeStyle="#ff3d30";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px-18,py);ctx.lineTo(px+18,py);ctx.moveTo(px,py-18);ctx.lineTo(px,py+18);ctx.stroke();
- ctx.beginPath();ctx.arc(px,py,5,0,Math.PI*2);ctx.stroke();
- $("cornerFineLabel").textContent="تنظیم گوشه "+(cornerFineIndex+1)+" از 4 · جابه‌جایی: "+Math.round(p.x)+" ، "+Math.round(p.y);
+ const sx=Math.max(0,Math.min(img.naturalWidth-sw,p.x-sw/2)),sy=Math.max(0,Math.min(img.naturalHeight-sw,p.y-sw/2)),cw=Math.min(sw,img.naturalWidth-sx),ch=Math.min(sw,img.naturalHeight-sy);
+ ctx.drawImage(img,sx,sy,cw,ch,0,0,size,size);
+ const px=(p.x-sx)*size/sw,py=(p.y-sy)*size/sw;
+ ctx.strokeStyle="#ff3d30";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px-22,py);ctx.lineTo(px+22,py);ctx.moveTo(px,py-22);ctx.lineTo(px,py+22);ctx.stroke();
+ ctx.beginPath();ctx.arc(px,py,6,0,Math.PI*2);ctx.stroke();
+ $("cornerFineLabel").textContent=(cornerFineTarget==="grid"?"شبکه · ":"اصلاح کجی · ")+"گوشه "+(cornerFineIndex+1)+" از 4 · مختصات "+Math.round(p.x)+" ، "+Math.round(p.y);
 }
 function moveCorner(dx,dy){
- if(!cornerMode||cornerFineIndex<0||!warpCorners[cornerFineIndex])return;
- const step=+$("cornerStep").value||1,p=warpCorners[cornerFineIndex];
- p.x=Math.max(0,Math.min(sourceImage.naturalWidth-1,p.x+dx*step));p.y=Math.max(0,Math.min(sourceImage.naturalHeight-1,p.y+dy*step));
- drawImage();
+ const list=cornerFineTarget==="grid"?gridCorners:warpCorners,img=cornerFineTarget==="grid"?gridImage:sourceImage;
+ if(cornerFineIndex<0||!list[cornerFineIndex]||!img)return;
+ const step=+$("cornerStep").value||1,p=list[cornerFineIndex];
+ p.x=Math.max(0,Math.min(img.naturalWidth-1,p.x+dx*step));p.y=Math.max(0,Math.min(img.naturalHeight-1,p.y+dy*step));
+ if(cornerFineTarget==="grid")drawGridOverlay();else drawImage();
 }
 $("cornerFineTune").querySelectorAll("[data-dx]").forEach(b=>b.onclick=()=>moveCorner(+b.dataset.dx,+b.dataset.dy));
-$("confirmCorner").onclick=()=>{if(!cornerMode||warpCorners.length!==cornerFineIndex+1)return;if(warpCorners.length===4){$("cornerFineTune").classList.add("hidden");rectifyPerspective()}else{$("rectifyStatus").textContent="گوشه "+warpCorners.length+" تأیید شد؛ نقطه بعدی را روی تصویر انتخاب کن.";$("cornerFineTune").classList.add("hidden")}};
-$("undoCorner").onclick=()=>{if(!cornerMode||!warpCorners.length)return;warpCorners.pop();drawImage();$("rectifyStatus").textContent="گوشه قبلی حذف شد؛ دوباره انتخابش کن."};
-$("canvas").addEventListener("click",e=>{if(!cornerMode)return;if(warpCorners.length>=4)return;const c=$("canvas"),r=c.getBoundingClientRect();warpCorners.push({x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height});drawImage();$("rectifyStatus").textContent="نقطه را در ذره‌بین با دکمه‌های جهت‌دار دقیق کن، سپس تأیید را بزن."});
+$("confirmCorner").onclick=()=>{
+ const grid=cornerFineTarget==="grid",list=grid?gridCorners:warpCorners,active=grid?gridPickMode:cornerMode;
+ if(!active||list.length!==cornerFineIndex+1)return;
+ $("cornerFineTune").classList.add("hidden");
+ if(grid){
+  if(list.length===4){
+   if(!gridQuadIsValid(list)){gridCorners=[];drawGridOverlay();$("gridStatus").textContent="چهارگوشه معتبر نیست؛ نقاط را به‌ترتیب بالا-چپ، بالا-راست، پایین-راست و پایین-چپ دوباره انتخاب کن.";return}
+   gridPickMode=false;persistGridCalibration();drawGridOverlay();$("gridStatus").textContent="چهار گوشه دقیق ثبت شد. خطوط راهنما را با مرز خانه‌ها مقایسه کن.";
+  }else $("gridStatus").textContent="گوشه تأیید شد؛ نقطه بعدی را انتخاب کن.";
+ }else if(list.length===4)rectifyPerspective();
+ else $("rectifyStatus").textContent="گوشه تأیید شد؛ نقطه بعدی را انتخاب کن.";
+};
+$("undoCorner").onclick=()=>{
+ const grid=cornerFineTarget==="grid",list=grid?gridCorners:warpCorners;if(!list.length)return;
+ list.pop();$("cornerFineTune").classList.add("hidden");
+ if(grid){gridPickMode=true;drawGridOverlay();$("gridStatus").textContent="نقطه قبلی حذف شد؛ دوباره انتخاب کن."}
+ else{cornerMode=true;drawImage();$("rectifyStatus").textContent="نقطه قبلی حذف شد؛ دوباره انتخاب کن."}
+};
+function imagePointFromCanvas(canvas,img,e){
+ const r=canvas.getBoundingClientRect(),scale=Math.min(r.width/img.naturalWidth,r.height/img.naturalHeight),dw=img.naturalWidth*scale,dh=img.naturalHeight*scale,left=r.left+(r.width-dw)/2,top=r.top+(r.height-dh)/2;
+ return {x:Math.max(0,Math.min(img.naturalWidth-1,(e.clientX-left)/scale)),y:Math.max(0,Math.min(img.naturalHeight-1,(e.clientY-top)/scale))};
+}
+$("canvas").addEventListener("click",e=>{if(!cornerMode||warpCorners.length>=4)return;cornerFineTarget="warp";warpCorners.push(imagePointFromCanvas($("canvas"),sourceImage,e));drawImage();$("rectifyStatus").textContent="ذره‌بین را بررسی کن، با جهت‌ها نقطه را دقیق جابه‌جا کن و تأیید را بزن."});
 ["cropX","cropY","cropR","cropB"].forEach(id=>$(id).oninput=drawImage);
 $("saveMap").onclick=()=>{let c=$("canvas"),x=+$("cropX").value/100*c.width,y=+$("cropY").value/100*c.height,r=+$("cropR").value/100*c.width,b=+$("cropB").value/100*c.height,out=document.createElement("canvas");out.width=Math.max(1,r-x);out.height=Math.max(1,b-y);out.getContext("2d").drawImage(sourceImage,x,y,out.width,out.height,0,0,out.width,out.height);state.image=out.toDataURL("image/jpeg",.92);state.originalImageAvailable=!!originalImageBlob;state.mapName=state.mapName||$("mapName").value.trim()||"نقشه بدون نام";state.rows=+$("rows").value;state.halfCols=+$("halfCols").value;localStorage.setItem("naqshkhan-state",JSON.stringify(state));saveMapRecord().then(()=>{gridCorners=[];state.gridCorners=[];gridImage=null;gridImageSource="";initGridTool();notify("نقشه «"+state.mapName+"» ذخیره شد و در فهرست نقشه‌ها قرار گرفت.");refreshMapList()}).catch(()=>notify("ذخیره نقشه در پایگاه محلی انجام نشد؛ فضای دستگاه را بررسی کن."))};
 
@@ -215,7 +236,7 @@ function drawGridOverlay(){
    for(let k=0;k<=24;k++){const p=adjustedGridPoint(k/24,v);if(k===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)}
    ctx.stroke();
   }
-  ctx.strokeStyle="rgba(47,157,129,.86)";
+  ctx.strokeStyle=gridPickMode?"rgba(35,120,100,.18)":"rgba(35,120,100,.24)";ctx.lineWidth=Math.max(.55,c.width/2200);
   for(let col=0;col<=cols;col++){
    const u=col/cols;ctx.beginPath();
    for(let k=0;k<=24;k++){const p=adjustedGridPoint(u,k/24);if(k===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)}
@@ -240,7 +261,7 @@ function persistGridCalibration(){
 $("pickGridCorners").onclick=()=>{
  if(!state.image){$("gridStatus").textContent="ابتدا نقشه را ذخیره کن.";return}
  gridPickMode=true;gridCorners=[];gridRowOffsets=[];gridColOffsets=[];gridAnalysisStats=null;state.gridCorners=[];state.gridRowOffsets=[];state.gridColOffsets=[];
- $("gridStatus").textContent="نقطه ۱ از ۴: گوشه بالا-چپ محدوده بافت را لمس کن.";
+ cornerFineTarget="grid";$("gridStatus").textContent="گوشه ۱ از ۴ را تقریبی لمس کن؛ سپس در ذره‌بین دقیق و تأیید کن.";
  drawGridOverlay();
 };
 $("resetGridCorners").onclick=()=>{
@@ -248,21 +269,9 @@ $("resetGridCorners").onclick=()=>{
  $("gridStatus").textContent="نقاط پاک شدند. برای ترسیم دوباره، تعیین چهار گوشه را بزن.";
 };
 $("gridCanvas").addEventListener("click",e=>{
- if(!gridPickMode||!gridImage)return;
- const c=$("gridCanvas"),r=c.getBoundingClientRect();
- const p={x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height};
- gridCorners.push(p);
- if(gridCorners.length===4&&!gridQuadIsValid(gridCorners)){
-  gridCorners=[];drawGridOverlay();$("gridStatus").textContent="چهار نقطه یک محدوده معتبر نساختند. نقاط را دوباره به‌ترتیب گوشه بالا-چپ، بالا-راست، پایین-راست و پایین-چپ انتخاب کن.";return;
- }
- drawGridOverlay();
- if(gridCorners.length<4){
-  const names=["بالا-چپ","بالا-راست","پایین-راست","پایین-چپ"];
-  $("gridStatus").textContent="گوشه "+gridCorners.length+" ثبت شد. حالا گوشه "+(gridCorners.length+1)+" ("+names[gridCorners.length]+") را لمس کن.";
- }else{
-  gridPickMode=false;persistGridCalibration();drawGridOverlay();
-  $("gridStatus").textContent="شبکه پیشنهادی رسم و ذخیره شد: "+(+ $("rows").value||state.rows)+" ردیف و "+gridColumnCount()+" ستون. خطوط را با نقشه مقایسه کن؛ این خطوط تخمینی‌اند.";
- }
+ if(!gridPickMode||!gridImage||gridCorners.length>=4)return;
+ cornerFineTarget="grid";gridCorners.push(imagePointFromCanvas($("gridCanvas"),gridImage,e));drawGridOverlay();
+ $("gridStatus").textContent="گوشه "+gridCorners.length+" انتخاب شد؛ در ذره‌بین دقیقش کن و تأیید را بزن.";
 });
 $("rows").addEventListener("change",()=>{
  if(gridCorners.length===4){gridRowOffsets=[];gridAnalysisStats=null;persistGridCalibration();drawGridOverlay();$("gridStatus").textContent="تعداد ردیف تغییر کرد؛ خطوط افقی به حالت اولیه برگشتند. در صورت نیاز تحلیل را دوباره اجرا کن."}
