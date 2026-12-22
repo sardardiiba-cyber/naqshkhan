@@ -250,7 +250,7 @@ function drawGridOverlay(){
   ctx.lineWidth=Math.max(2,radius*.2);ctx.strokeStyle="#fff";ctx.stroke();
   ctx.fillStyle="#fff";ctx.font="bold "+Math.max(13,radius*1.1)+"px sans-serif";ctx.fillText(String(i+1),p.x+radius*.8,p.y-radius*.8);
  });
- updateGridAnalysisUi();
+ renderCornerFineTune();updateGridAnalysisUi();
 }
 function persistGridCalibration(){
  state.gridCorners=gridCorners.map(p=>({x:p.x,y:p.y}));state.gridRowOffsets=[...gridRowOffsets];state.gridColOffsets=[...gridColOffsets];
