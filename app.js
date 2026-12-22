@@ -17,7 +17,7 @@ async function saveOriginalImage(blob,mapId=state.mapId){const id="original:"+ma
 async function getOriginalImage(mapId=state.mapId){const db=await audioDB;const id="original:"+mapId;return new Promise((resolve,reject)=>{const store=db.transaction("images").objectStore("images"),req=store.get(id);req.onsuccess=()=>{if(req.result?.blob){resolve(req.result.blob);return}if(state.mapId==="map-legacy"){resolve(null);return}const old=store.get("original");old.onsuccess=()=>{const blob=old.result?.blob||null;if(blob){try{const tx=db.transaction("images","readwrite");tx.objectStore("images").put({id,blob,updated:Date.now()})}catch(e){}}resolve(blob)};old.onerror=()=>reject(old.error)};req.onerror=()=>reject(req.error)})}
 function showImageBlob(blob){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(blob),im=new Image();im.onload=()=>{URL.revokeObjectURL(url);resolve(im)};im.onerror=()=>{URL.revokeObjectURL(url);reject(Error("تصویر اصلی باز نشد"))};im.src=url})}
 let originalPreviewUrl=null;
-function updateImageComparison(){const original=$("originalPreview"),processed=$("processedPreview");if(!sourceImage||!original||!processed)return;const temp=document.createElement("canvas");temp.width=sourceImage.naturalWidth;temp.height=sourceImage.naturalHeight;temp.getContext("2d").drawImage(sourceImage,0,0);processed.src=temp.toDataURL("image/jpeg",.88);if(originalImageBlob){if(originalPreviewUrl)URL.revokeObjectURL(originalPreviewUrl);originalPreviewUrl=URL.createObjectURL(originalImageBlob);original.src=originalPreviewUrl;original.alt="تصویر اصلی نقشه"}else{original.removeAttribute("src");original.alt="نسخه اصلی در دسترس نیست"}$("imageCompare").classList.remove("hidden")}
+function updateImageComparison(){const original=$("originalPreview"),processed=$("processedPreview");if(!sourceImage||!original||!processed)return;const temp=document.createElement("canvas"),scale=Math.min(1,1000/Math.max(sourceImage.naturalWidth,sourceImage.naturalHeight));temp.width=Math.max(1,Math.round(sourceImage.naturalWidth*scale));temp.height=Math.max(1,Math.round(sourceImage.naturalHeight*scale));temp.getContext("2d").drawImage(sourceImage,0,0,temp.width,temp.height);processed.src=temp.toDataURL("image/jpeg",.86);if(originalImageBlob){if(originalPreviewUrl)URL.revokeObjectURL(originalPreviewUrl);originalPreviewUrl=URL.createObjectURL(originalImageBlob);original.src=originalPreviewUrl;original.alt="تصویر اصلی نقشه"}else{original.removeAttribute("src");original.alt="نسخه اصلی در دسترس نیست"}$("imageCompare").classList.remove("hidden")}
 function colorAudioKey(code,mapId=state.mapId){return String(mapId||"map-legacy")+"::"+String(code)}
 async function saveColorAudio(code,blob,mapId=state.mapId){const key=colorAudioKey(code,mapId),db=await audioDB;return new Promise((resolve,reject)=>{const tx=db.transaction("clips","readwrite");tx.objectStore("clips").put({code:key,blob,disabled:false,updated:Date.now(),mapId,colorCode:String(code)});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
 async function getColorAudio(code,mapId=state.mapId){const key=colorAudioKey(code,mapId),db=await audioDB;return new Promise((resolve,reject)=>{const store=db.transaction("clips").objectStore("clips"),r=store.get(key);r.onsuccess=()=>{if(r.result){resolve(r.result.disabled?null:(r.result.blob||null));return}const legacy=store.get(String(code));legacy.onsuccess=()=>resolve(legacy.result?.blob||null);legacy.onerror=()=>reject(legacy.error)};r.onerror=()=>reject(r.error)})}
@@ -79,7 +79,34 @@ function renderColors(){
  });
 }
 renderColors();$("addColor").onclick=()=>{let code=1;while(colors.some(c=>c.code===String(code)))code++;colors.push({name:"رنگ جدید",code:String(code),hex:"#aa8877"});renderColors();renderSequence();persistReader()};
-function loadSelectedImage(e){let f=e.target.files[0];if(!f)return;if(!f.type.startsWith("image/")){notify("لطفاً یک فایل تصویری انتخاب کن.");return}const loadToken=++imageLoadToken,mapId=state.mapId,pendingSave=flushMapPersistence();let reader=new FileReader();reader.onload=async()=>{if(loadToken!==imageLoadToken||state.mapId!==mapId)return;await pendingSave.catch(()=>notify("ذخیره تغییرات قبلی کامل نشد؛ نقشه فعلی را بررسی کن."));if(loadToken!==imageLoadToken||state.mapId!==mapId)return;sourceImage=new Image();sourceImage.onload=async()=>{if(loadToken!==imageLoadToken||state.mapId!==mapId)return;resetTransientMapTools();$("gridTool").classList.add("hidden");originalImageBlob=f;state.image=null;state.originalImageAvailable=false; $("empty").classList.add("hidden");$("imageArea").classList.remove("hidden");$("saveMap").disabled=false;["cropX","cropY"].forEach(id=>$(id).value=0);["cropR","cropB"].forEach(id=>$(id).value=100);drawImage();updateImageComparison();notify("تصویر «"+f.name+"» آماده شد؛ با زدن «ذخیره نقشه»، عکس و نسخه اصلی آن ثبت می‌شوند.");$("file").value="";$("cameraFile").value=""};sourceImage.onerror=()=>notify("خواندن تصویر ممکن نشد؛ یک عکس دیگر انتخاب کن.");sourceImage.src=reader.result};reader.onerror=()=>notify("فایل تصویر خوانده نشد.");reader.readAsDataURL(f)}
+function loadSelectedImage(e){
+ const f=e.target.files?.[0];if(!f)return;
+ if(!f.type.startsWith("image/")){notify("لطفاً یک فایل تصویری انتخاب کن.");return}
+ const loadToken=++imageLoadToken,mapId=state.mapId,pendingSave=flushMapPersistence();
+ $("saveMap").disabled=true;
+ pendingSave.catch(()=>notify("ذخیره تغییرات قبلی کامل نشد؛ نقشه فعلی را بررسی کن.")).then(()=>{
+  if(loadToken!==imageLoadToken||state.mapId!==mapId)return;
+  let imageUrl;
+  try{imageUrl=URL.createObjectURL(f)}catch(err){$("saveMap").disabled=!sourceImage;notify("بازکردن فایل تصویری ممکن نشد.");return}
+  const image=new Image();
+  image.onload=()=>{
+   URL.revokeObjectURL(imageUrl);
+   if(loadToken!==imageLoadToken||state.mapId!==mapId)return;
+   sourceImage=image;resetTransientMapTools();$("gridTool").classList.add("hidden");
+   originalImageBlob=f;state.image=null;state.originalImageAvailable=false;
+   $("empty").classList.add("hidden");$("imageArea").classList.remove("hidden");$("saveMap").disabled=false;
+   ["cropX","cropY"].forEach(id=>$(id).value=0);["cropR","cropB"].forEach(id=>$(id).value=100);
+   drawImage();updateImageComparison();
+   notify("تصویر «"+f.name+"» آماده شد؛ با زدن «ذخیره نقشه»، عکس و نسخه اصلی آن ثبت می‌شوند.");
+   $("file").value="";$("cameraFile").value="";
+  };
+  image.onerror=()=>{
+   URL.revokeObjectURL(imageUrl);
+   if(loadToken===imageLoadToken&&state.mapId===mapId){$("saveMap").disabled=!sourceImage;notify("خواندن تصویر ممکن نشد؛ یک عکس دیگر انتخاب کن.")}
+  };
+  image.src=imageUrl;
+ });
+}
 $("openCamera").onclick=()=>$("cameraFile").click();$("openGallery").onclick=()=>$("file").click();$("file").onchange=loadSelectedImage;$("cameraFile").onchange=loadSelectedImage;
 
 let cornerMode=false,warpCorners=[];
