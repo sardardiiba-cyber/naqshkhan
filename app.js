@@ -358,10 +358,10 @@ function rgb(hex){let h=hex.replace("#","");return [parseInt(h.slice(0,2),16),pa
 function hexOf(r,g,b){return "#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("")}
 
 // تشخیص کمکی رنگ یک ردیف با کالیبراسیون دو سر ردیف؛ بدون فرض اندازه ثابت تصویر
-let sampledCodes=[],calibrationPoints=[],sampleImageReady=false,sampleGeometry=[],sampleQuality=[],resampleTargetIndex=null,sampleFocusPoint=null;
+let sampledCodes=[],calibrationPoints=[],sampleImageReady=false,sampleGeometry=[],sampleQuality=[],resampleTargetIndex=null,sampleFocusPoint=null,gridSamplingPending=false;
 function drawSampleImage(){
  const c=$("sampleCanvas"); if(!c||!state.image)return;
- const im=new Image(); im.onload=()=>{c.width=im.naturalWidth;c.height=im.naturalHeight;const ctx=c.getContext("2d");ctx.drawImage(im,0,0);sampleImageReady=true;drawCalibrationMarkers();$("sampleStatus").textContent="تصویر آماده است. مرکز اولین خانه را در جهت خواندن لمس کن.";};im.onerror=()=>$("sampleStatus").textContent="تصویر ذخیره‌شده باز نشد؛ دوباره نقشه را ذخیره کن.";im.src=state.image;
+ const im=new Image(); im.onload=()=>{c.width=im.naturalWidth;c.height=im.naturalHeight;const ctx=c.getContext("2d");ctx.drawImage(im,0,0);sampleImageReady=true;drawCalibrationMarkers();if(gridSamplingPending){gridSamplingPending=false;finishGridCalibratedRow()}else{$("sampleStatus").textContent="تصویر آماده است. مرکز اولین خانه را در جهت خواندن لمس کن."};};im.onerror=()=>$("sampleStatus").textContent="تصویر ذخیره‌شده باز نشد؛ دوباره نقشه را ذخیره کن.";im.src=state.image;
 }
 function drawCalibrationMarkers(){
  const c=$("sampleCanvas");if(!c||!sampleImageReady)return;const ctx=c.getContext("2d"),r=Math.max(7,Math.min(c.width,c.height)*.012);
@@ -437,7 +437,26 @@ function resampleAllCells(){
  $("sampleStatus").textContent="تمام "+sampledCodes.length+" خانه با اندازه نمونه‌برداری فعلی دوباره بررسی شدند. خانه‌های قرمز را در فهرست بازبینی کنترل کن؛ امتیازها تقریبی‌اند.";updateSampleAreaLabel();
 }
 function updateSampleAreaLabel(){const v=+$("sampleArea").value;$("sampleAreaValue").textContent=(v<=35?"کوچک":v<=65?"متوسط":"بزرگ")+" ("+v+"٪)";$("resampleAllCells").disabled=!sampleGeometry.length}$("sampleArea").addEventListener("input",updateSampleAreaLabel);$("resampleAllCells").addEventListener("click",resampleAllCells);updateSampleAreaLabel();
-$("beginSampling").onclick=()=>{if(!state.image){$("sampleStatus").textContent="ابتدا عکس نقشه را در بخش نقشه ذخیره کن.";return}sampledCodes=[];sampleGeometry=[];sampleQuality=[];calibrationPoints=[];resampleTargetIndex=null;sampleFocusPoint=null;sampleImageReady=false;renderSampleReview();$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="در حال آماده‌کردن تصویر…";drawSampleImage()};
+function finishGridCalibratedRow(){
+ const rows=Math.max(1,Math.min(500,+$("rows").value||state.rows||1)),row=Math.max(1,Math.min(rows,+$("rowNo").value||1));
+ const mirror=$("readMode").value==="mirror",fullCols=gridColumnCount(),n=mirror?Math.max(1,Math.min(500,+$("halfCols").value||state.halfCols||1)):fullCols;
+ const v=(row-.5)/rows,rtl=$("direction").value!=="ltr",uncertain=[];
+ sampledCodes=[];sampleGeometry=[];sampleQuality=[];calibrationPoints=[];
+ for(let i=0;i<n;i++){
+  const u=rtl?1-(i+.5)/fullCols:(i+.5)/fullCols;
+  const p=adjustedGridPoint(u,v),du=.5/fullCols;
+  const pA=adjustedGridPoint(Math.max(0,u-du),v),pB=adjustedGridPoint(Math.min(1,u+du),v);
+  const dx=pB.x-pA.x,dy=pB.y-pA.y,len=Math.hypot(dx,dy)||1;
+  const nx=-dy/len,ny=dx/len,spacing=Math.max(3,Math.hypot(dx,dy));
+  const hit=sampleAt(p.x,p.y,spacing,nx,ny);
+  sampledCodes.push(hit.color.code);sampleGeometry.push({x:p.x,y:p.y,spacing,nx,ny,u,v});
+  sampleQuality.push({distance:hit.distance,margin:hit.margin,sample:hit.sample});
+  if(hit.distance>68||hit.margin<12)uncertain.push(i+1);
+ }
+ $("sequence").value=sampledCodes.join(",");index=0;selectedCellIndex=null;resampleTargetIndex=null;renderSequence();renderSampleReview();drawCalibrationMarkers();
+ $("sampleStatus").textContent="تشخیص شبکه‌ای ردیف "+row+" با استفاده از "+n+" مرکز خانه انجام شد. "+(mirror?"نیمه اول برای قرینه‌سازی ثبت شد. ":"")+" "+(uncertain.length?"خانه‌های مشکوک: "+uncertain.slice(0,30).join("، ")+(uncertain.length>30?" و "+(uncertain.length-30)+" مورد دیگر":"")+".":"فاصله رنگ‌های نمونه‌برداری‌شده مناسب بود؛ نتیجه را با تصویر مقایسه کن.")+" این روش از شبکه دستی/اصلاح‌شده استفاده می‌کند و تشخیص هوشمند رنگ نخ نیست.";
+}
+$("beginSampling").onclick=()=>{if(!state.image){$("sampleStatus").textContent="ابتدا عکس نقشه را در بخش نقشه ذخیره کن.";return}sampledCodes=[];sampleGeometry=[];sampleQuality=[];calibrationPoints=[];resampleTargetIndex=null;sampleFocusPoint=null;sampleImageReady=false;gridSamplingPending=gridCorners.length===4&&!!gridImage;renderSampleReview();$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent=gridSamplingPending?"در حال آماده‌سازی تصویر و تشخیص خانه‌ها با شبکه تنظیم‌شده…":"در حال آماده‌کردن تصویر…";drawSampleImage()};
 $("undoSample").onclick=()=>{if(sampledCodes.length){sampledCodes.pop();$("sequence").value=sampledCodes.join(",");renderSequence();$("sampleStatus").textContent="آخرین خانه از توالی حذف شد."}else $("sampleStatus").textContent="هنوز توالی‌ای برای حذف وجود ندارد."};
 $("clearSamples").onclick=()=>{sampledCodes=[];sampleGeometry=[];sampleQuality=[];calibrationPoints=[];resampleTargetIndex=null;sampleFocusPoint=null;$("sequence").value="";renderSampleReview();index=0;renderSequence();$("sampleStatus").textContent="توالی پاک شد."};
 
