@@ -81,7 +81,7 @@ function renderColors(){
   ins[0].oninput=()=>{c.hex=ins[0].value;renderSequence()};
   ins[1].onchange=()=>{c.name=ins[1].value;d.querySelector(".audio-state").textContent="عبارت پیشنهادی: "+c.name+"، شماره "+c.code;persistReader()};
   ins[2].onchange=async()=>{const next=ins[2].value.trim(),old=c.code;if(!next||colors.some((x,j)=>j!==i&&x.code===next)){ins[2].value=old;notify("کد رنگ باید خالی نباشد و با کد رنگ دیگری تکرار نشود.");return}if(activeRecorder){ins[2].value=old;notify("هنگام ضبط صدا، کد رنگ را تغییر نده؛ ابتدا ضبط را متوقف کن.");return}try{await renameColorAudio(old,next,state.mapId);c.code=next;d.querySelector(".audio-state").textContent="عبارت پیشنهادی: "+c.name+"، شماره "+c.code;renderSequence();persistReader()}catch(e){ins[2].value=old;notify(e.message||"انتقال صدای رنگ انجام نشد.")}};
-  d.querySelector(".remove-color").onclick=()=>{if(activeRecorder){notify("هنگام ضبط صدا، رنگ را حذف نکن؛ ابتدا ضبط را متوقف کن.");return}if(confirm("این رنگ و صدای ذخیره‌شده آن حذف شود؟")){const mapId=state.mapId,code=c.code;deleteColorAudio(code,mapId).catch(()=>notify("حذف صدای این رنگ ذخیره نشد."));colors.splice(i,1);renderColors();renderSequence();persistReader()}};
+  d.querySelector(".remove-color").onclick=()=>{if(activeRecorder){notify("هنگام ضبط صدا، رنگ را حذف نکن؛ ابتدا ضبط را متوقف کن.");return}if(colors.length<=1){notify("حداقل یک رنگ باید در نقشه باقی بماند.");return}if(confirm("این رنگ و صدای ذخیره‌شده آن حذف شود؟")){const mapId=state.mapId,code=c.code;deleteColorAudio(code,mapId).catch(()=>notify("حذف صدای این رنگ ذخیره نشد."));colors.splice(i,1);renderColors();renderSequence();persistReader()}};
   d.querySelector(".record-color").onclick=async()=>{
    const recordingMapId=state.mapId,recordingCode=String(c.code);
    if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){d.querySelector(".audio-state").textContent="ضبط صدا در این مرورگر پشتیبانی نمی‌شود؛ فایل صوتی را بارگذاری کن.";return}
@@ -576,6 +576,7 @@ function drawCalibrationMarkers(){
 
 }
 function sampleAt(x,y,spacing=12,nx=0,ny=1){
+ if(!Array.isArray(colors)||!colors.length)throw Error("برای تشخیص رنگ، دست‌کم یک رنگ تعریف کن.");
  const c=$("sampleCanvas"),ctx=c.getContext("2d",{willReadFrequently:true}),rr=[],gg=[],bb=[];
  // سه ناحیه کوچک در عرض ردیف؛ با حذف اثر خطوط مرزی و نویز یک نقطه‌ای
  const offsets=[-.18,0,.18],strength=Math.max(20,Math.min(100,+$("sampleArea")?.value||45))/100,radius=Math.max(1,Math.min(12,Math.round(spacing*strength*.1)));
@@ -803,8 +804,8 @@ $("backupFile").onchange=async e=>{
  try{
   const backup=JSON.parse(await file.text());
   if(backup.format!=="naqshkhan-backup"||backup.version!==2||!Array.isArray(backup.maps)||!Array.isArray(backup.images)||!Array.isArray(backup.clips))throw Error("ساختار یا نسخه فایل پشتیبان معتبر نیست.");
-  const validDataUrl=v=>typeof v==="string"&&/^data:[^,]+;base64,[A-Za-z0-9+/]+=*$/i.test(v),unique=(arr,key)=>new Set(arr.map(x=>x[key])).size===arr.length;
-  if(!unique(backup.maps,"mapId")||backup.maps.some(m=>!m||typeof m.mapId!=="string"||!m.mapId.trim()||(m.image!==null&&m.image!==undefined&&!validDataUrl(m.image))||(m.sequence!==undefined&&typeof m.sequence!=="string")||(m.colors!==undefined&&(!Array.isArray(m.colors)||!unique(m.colors,"code")||m.colors.some(c=>!c||typeof c.name!=="string"||typeof c.code!=="string"||!c.code.trim()||typeof c.hex!=="string"||!/^#[0-9a-f]{6}$/i.test(c.hex))))))throw Error("اطلاعات یکی از نقشه‌ها ناقص یا تکراری است.");
+  const validDataUrl=v=>typeof v==="string"&&/^data:[^,]+;base64,[A-Za-z0-9+/]+=*$/i.test(v),unique=(arr,key)=>Array.isArray(arr)&&arr.every(x=>x&&typeof x==="object"&&!Array.isArray(x)&&x[key]!==undefined&&x[key]!==null)&&new Set(arr.map(x=>String(x[key]))).size===arr.length;
+  if(!unique(backup.maps,"mapId")||backup.maps.some(m=>!m||typeof m.mapId!=="string"||!m.mapId.trim()||(m.image!==null&&m.image!==undefined&&!validDataUrl(m.image))||(m.sequence!==undefined&&typeof m.sequence!=="string")||(m.colors!==undefined&&(!Array.isArray(m.colors)||!m.colors.length||!unique(m.colors,"code")||m.colors.some(c=>typeof c.name!=="string"||typeof c.code!=="string"||!c.code.trim()||typeof c.hex!=="string"||!/^#[0-9a-f]{6}$/i.test(c.hex))))))throw Error("اطلاعات یکی از نقشه‌ها ناقص یا تکراری است.");
   if(!unique(backup.images,"id")||backup.images.some(x=>!x||typeof x.id!=="string"||!x.id.trim()||!validDataUrl(x.data)))throw Error("اطلاعات یکی از تصویرهای پشتیبان ناقص یا تکراری است.");
   if(!unique(backup.clips,"code")||backup.clips.some(x=>!x||typeof x.code!=="string"||!x.code.trim()||(x.mapId!==undefined&&x.mapId!==null&&typeof x.mapId!=="string")||(x.deleted!==true&&!validDataUrl(x.data))))throw Error("اطلاعات یکی از صداهای پشتیبان ناقص یا تکراری است.");
   if(backup.currentState!==null&&backup.currentState!==undefined&&(typeof backup.currentState!=="object"||Array.isArray(backup.currentState)))throw Error("وضعیت جاری در فایل پشتیبان معتبر نیست.");
