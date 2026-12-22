@@ -28,49 +28,50 @@ $("prevRow").onclick=()=>{stop();$("rowNo").value=Math.max(1,(+$("rowNo").value|
 $("nextRow").onclick=()=>{stop();$("rowNo").value=Math.min(Math.max(1,+$("rows").value||state.rows||300),(+$("rowNo").value||1)+1);index=0;persistReader();renderSequence()};
 function rgb(hex){let h=hex.replace("#","");return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]}
 function hexOf(r,g,b){return "#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("")}
-$("autoDetect").onclick=()=>{try{
-if(!state.image){notify("ابتدا عکس نقشه را در بخش نقشه ذخیره کن.");return}
-const im=new Image();
-im.onload=()=>{
-try{
-const w=im.naturalWidth,h=im.naturalHeight;
-const rows=Math.max(1,+$("rows").value||state.rows||1);
-const row=Math.max(1,Math.min(rows,+$("rowNo").value||1));
-const n=Math.max(1,Math.min(300,+$("halfCols").value||1));
-const y=Math.max(0,Math.min(h-1,Math.round((row-.5)*h/rows)));
-const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
-const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(im,0,0);
-const found=[];
-for(let i=0;i<n;i++){
-const fraction=(i+.5)/n;
-const x=$("direction").value==="rtl"?Math.round(w*(1-fraction/2)):Math.round(w*fraction/2);
-const px=Math.max(0,Math.min(w-1,x)),py=y;
-const sx=Math.max(0,Math.min(w-1,px-2)),sy=Math.max(0,Math.min(h-1,py-2));
-const sw=Math.min(5,w-sx),sh=Math.min(5,h-sy);
-const data=ctx.getImageData(sx,sy,sw,sh).data;
-let rr=0,gg=0,bb=0,count=0;
-for(let k=0;k<data.length;k+=4){if(data[k+3]>0){rr+=data[k];gg+=data[k+1];bb+=data[k+2];count++}}
-if(!count)throw new Error("پیکسل قابل خواندن پیدا نشد");
-const sample=[rr/count,gg/count,bb/count];
-let best=null,bestDist=Infinity;
-for(const c of colors){const q=rgb(c.hex);const d=(sample[0]-q[0])**2+(sample[1]-q[1])**2+(sample[2]-q[2])**2;if(d<bestDist){bestDist=d;best=c}}
-if(!best||bestDist>85**2*3){
-const hex=hexOf(...sample),code=String(Math.max(0,...colors.map(c=>Number(c.code)||0))+1);
-best={name:"رنگ پیشنهادی "+code,code,hex};colors.push(best)
+
+// نمونه‌برداری دقیق با لمس مرکز هر خانه؛ به‌جای حدس‌زدن شبکه نامنظم
+let sampledCodes=[];
+function drawSampleImage(){
+ const c=$("sampleCanvas"); if(!c||!state.image)return;
+ const im=new Image(); im.onload=()=>{c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext("2d").drawImage(im,0,0);}; im.src=state.image;
 }
-found.push(best.code)
+function sampleAt(x,y){
+ const c=$("sampleCanvas"),ctx=c.getContext("2d",{willReadFrequently:true});
+ const sx=Math.max(0,Math.min(c.width-1,Math.round(x))),sy=Math.max(0,Math.min(c.height-1,Math.round(y)));
+ const d=ctx.getImageData(Math.max(0,sx-3),Math.max(0,sy-3),Math.min(7,c.width-Math.max(0,sx-3)),Math.min(7,c.height-Math.max(0,sy-3))).data;
+ let r=0,g=0,b=0,n=0;for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];n++}
+ const rgbSample=[r/n,g/n,b/n];let best=null,dist=Infinity;
+ for(const color of colors){const q=rgb(color.hex),v=(rgbSample[0]-q[0])**2+(rgbSample[1]-q[1])**2+(rgbSample[2]-q[2])**2;if(v<dist){dist=v;best=color}}
+ return best;
 }
-$("sequence").value=found.join(",");
-index=0;renderColors();renderSequence();persistReader();
-notify("نمونه‌برداری تمام شد: "+found.length+" خانه برای ردیف "+row+" پیشنهاد شد. چون محل خانه‌ها خودکار شناسایی نشده، توالی را با نقشه تطبیق بده.");
-}catch(err){console.error(err);notify("تشخیص انجام نشد: "+(err.message||"خطای خواندن تصویر"))}
-};
-im.onerror=()=>notify("تصویر ذخیره‌شده باز نشد؛ نقشه را دوباره ذخیره کن.");
-im.src=state.image;
-}catch(err){console.error(err);notify("خطا در تشخیص رنگ: "+(err.message||"خطای نامشخص"))}};
+$("sampleCanvas")?.addEventListener("click",e=>{
+ const c=$("sampleCanvas"),rect=c.getBoundingClientRect(),x=(e.clientX-rect.left)*c.width/rect.width,y=(e.clientY-rect.top)*c.height/rect.height;
+ const found=sampleAt(x,y);if(!found){$("sampleStatus").textContent="ابتدا رنگ‌ها را تعریف کن.";return}
+ sampledCodes.push(found.code);$("sequence").value=sampledCodes.join(",");index=0;renderSequence();$("sampleStatus").textContent="خانه "+sampledCodes.length+": "+found.name+" ثبت شد. برای خانه بعدی روی مرکز آن بزن.";
+});
+$("beginSampling").onclick=()=>{if(!state.image){$("sampleStatus").textContent="ابتدا عکس نقشه را ذخیره کن.";return}sampledCodes=firstHalf();drawSampleImage();$("sampleStatus").textContent="روی مرکز خانه‌های نیمه اول، به‌ترتیب از جهت انتخاب‌شده بزن. هر لمس یک خانه را ثبت می‌کند."};
+$("undoSample").onclick=()=>{sampledCodes.pop();$("sequence").value=sampledCodes.join(",");index=0;renderSequence();$("sampleStatus").textContent="آخرین خانه حذف شد."};
+$("clearSamples").onclick=()=>{sampledCodes=[];$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="توالی نمونه‌برداری پاک شد."};
+
 function loadVoices(){if(!("speechSynthesis"in window)){$("voiceStatus").textContent="مرورگر این دستگاه قابلیت پخش گفتار را ندارد.";return}const list=speechSynthesis.getVoices(),sel=$("voiceSelect"),old=sel.value;sel.innerHTML='<option value="">انتخاب خودکار صدای دستگاه</option>';list.forEach(v=>{const o=document.createElement("option");o.value=v.name;o.textContent=v.name+" ("+v.lang+")";sel.append(o)});const fa=list.find(v=>/^fa([_-]|$)/i.test(v.lang));if(old&&list.some(v=>v.name===old))sel.value=old;else if(fa)sel.value=fa.name;$("voiceStatus").textContent=list.length?(fa?"صدای فارسی دستگاه آماده است.":"صدای فارسی پیدا نشد؛ صدای پیش‌فرض دستگاه امتحان می‌شود."):"فهرست صداها هنوز بارگذاری نشده؛ دوباره آزمایش کن."}
 if("speechSynthesis"in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
-function speakTest(){if(!("speechSynthesis"in window)){$("voiceStatus").textContent="این مرورگر از پخش گفتار پشتیبانی نمی‌کند.";return}try{speechSynthesis.cancel();speechSynthesis.resume();const voices=speechSynthesis.getVoices();const selected=voices.find(v=>v.name===$("voiceSelect").value);const fa=voices.find(v=>/^fa([_-]|$)/i.test(v.lang));const u=new SpeechSynthesisUtterance("آزمایش صدای نقشه خوان قالی. رنگ آبی. شماره دو.");u.lang="fa-IR";u.rate=+$("speechRate").value||1;if(selected||fa)u.voice=selected||fa;u.onstart=()=>$("voiceStatus").textContent="صدای آزمایشی در حال پخش است.";u.onend=()=>$("voiceStatus").textContent="آزمایش صدا تمام شد.";u.onerror=e=>{$("voiceStatus").textContent="مرورگر نتوانست صدا را پخش کند ("+e.error+"). تنظیم صدای گفتار گوشی را بررسی کن.";};$("voiceStatus").textContent=voices.length?"درخواست پخش صدا ارسال شد…":"فهرست صداها خالی است؛ صدای گفتار فارسی را در تنظیمات گوشی نصب/فعال کن.";speechSynthesis.speak(u)}catch(e){$("voiceStatus").textContent="خطا در پخش صدا: "+e.message}}
+function speakTest(){
+ if(!("speechSynthesis"in window)){ $("voiceStatus").textContent="این محیط امکان پخش گفتار را ندارد. صفحه را در Google Chrome گوشی باز کن.";return}
+ try{
+  const synth=window.speechSynthesis;
+  synth.cancel();synth.resume();
+  $("voiceStatus").textContent="در حال آماده‌سازی صدای گوشی…";
+  setTimeout(()=>{
+   const voices=synth.getVoices(),selected=voices.find(v=>v.name===$("voiceSelect").value),fa=voices.find(v=>/^fa([_-]|$)/i.test(v.lang));
+   const u=new SpeechSynthesisUtterance("سلام. این آزمایش صدای نقشه‌خوان قالی است. رنگ آبی، شماره دو.");
+   u.lang="fa-IR";u.rate=+$("speechRate").value||1;if(selected||fa)u.voice=selected||fa;
+   u.onstart=()=>{$("voiceStatus").textContent="صدا شروع شد. اگر چیزی نمی‌شنوی، صدای رسانه گوشی را زیاد کن."};
+   u.onend=()=>{$("voiceStatus").textContent="آزمایش تمام شد. اگر صدایی نشنیدی، احتمالاً صدای فارسی روی گوشی نصب یا فعال نیست."};
+   u.onerror=e=>{$("voiceStatus").textContent="پخش صدا از این محیط انجام نشد ("+(e.error||"خطای مرورگر")+"). لینک را در Google Chrome باز کن و دوباره آزمایش کن."};
+   synth.speak(u);
+  },250);
+ }catch(e){$("voiceStatus").textContent="پخش صدا ممکن نشد. صفحه را در Google Chrome باز کن."}
+}
 $("testVoice").onclick=speakTest;
 $("sequence").oninput=()=>{index=0;renderSequence()};$("readMode").onchange=()=>{index=0;renderSequence()};$("rowNo").onchange=()=>{state.row=+$("rowNo").value;persistReader();showCurrent()};$("direction").onchange=()=>{state.direction=$("direction").value;persistReader();updateReaderMap()};renderSequence();
 function command(word){let w=word.trim().toLowerCase();if(w.includes(($("nextWord").value||"بعدی").toLowerCase()))$("next").click();else if(w.includes("قبلی"))$("prev").click();else if(w.includes("تکرار")||w.includes("دوباره"))$("repeat").click();else if(w.includes("توقف")||w.includes("صبر"))$("pause").click();else if(w.includes("ادامه"))$("start").click()}
