@@ -9,6 +9,30 @@ let deferredInstallPrompt=null;
 window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;$("installApp").textContent="نصب نقشه‌خوان روی گوشی";$("installStatus").textContent="برنامه آماده نصب است."});
 $("installApp").onclick=async()=>{if(!deferredInstallPrompt){$("installStatus").textContent="در Chrome اندروید، منوی سه‌نقطه را باز کن و «افزودن به صفحه اصلی» یا «Install app» را بزن. برای نصب، صفحه باید از نشانی HTTPS باز شده باشد.";return}const promptEvent=deferredInstallPrompt;deferredInstallPrompt=null;try{await promptEvent.prompt();const choice=await promptEvent.userChoice;$("installStatus").textContent=choice?.outcome==="accepted"?"درخواست نصب پذیرفته شد؛ آیکون برنامه را در صفحه اصلی پیدا کن.":"نصب انجام نشد؛ هر زمان خواستی دوباره تلاش کن."}catch(e){$("installStatus").textContent="درخواست نصب از این مرورگر در دسترس نیست؛ از منوی Chrome گزینه افزودن به صفحه اصلی را انتخاب کن."}};
 window.addEventListener("appinstalled",()=>{$("installStatus").textContent="نقشه‌خوان با موفقیت روی دستگاه نصب شد.";$("installApp").disabled=true;$("installApp").textContent="برنامه نصب شده است"});
+$("runDiagnostics").onclick=async()=>{
+ const button=$("runDiagnostics"),box=$("diagnosticResults");button.disabled=true;button.textContent="در حال بررسی…";box.innerHTML="";
+ const results=[];
+ const add=(label,ok,detail)=>results.push({label,ok,detail});
+ add("اتصال امن HTTPS",!!window.isSecureContext,window.isSecureContext?"محیط امن فعال است.":"برای میکروفون و نصب برنامه، صفحه را از نشانی HTTPS باز کن.");
+ add("ذخیره‌سازی IndexedDB",false,"در حال بررسی…");
+ try{await audioDB;results[results.length-1]={label:"ذخیره‌سازی IndexedDB",ok:true,detail:"پایگاه محلی آماده است."}}catch(e){results[results.length-1]={label:"ذخیره‌سازی IndexedDB",ok:false,detail:"پایگاه داده در دسترس نیست؛ فضای دستگاه یا تنظیمات مرورگر را بررسی کن."}}
+ add("پخش گفتار دستگاه","speechSynthesis"in window,"speechSynthesis"in window?"مرورگر قابلیت گفتار دارد.":"مرورگر API گفتار را پشتیبانی نمی‌کند.");
+ const voices=("speechSynthesis"in window)?speechSynthesis.getVoices():[],faVoice=voices.some(v=>/^fa([_-]|$)/i.test(v.lang));
+ add("صدای فارسی نصب‌شده",faVoice,faVoice?"صدای فارسی در فهرست دستگاه پیدا شد.":"صدای فارسی پیدا نشد؛ ممکن است لازم باشد صدای فارسی را در تنظیمات گوشی نصب کنی.");
+ const recognitionSupported=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
+ add("تشخیص فرمان با میکروفون",recognitionSupported,recognitionSupported?"مرورگر API تشخیص گفتار دارد؛ عملکرد آن ممکن است به اینترنت وابسته باشد.":"این مرورگر تشخیص گفتار را پشتیبانی نمی‌کند؛ Chrome به‌روز را امتحان کن.");
+ const recorderSupported=!!(navigator.mediaDevices?.getUserMedia&&window.MediaRecorder);
+ add("ضبط صدای اختصاصی",recorderSupported,recorderSupported?"ضبط صدا از نظر مرورگر پشتیبانی می‌شود؛ مجوز فقط هنگام شروع ضبط درخواست می‌شود.":"ضبط صدا در این مرورگر یا محیط امن در دسترس نیست.");
+ let permission="وضعیت مجوز بدون درخواست بررسی نشد.";
+ try{if(navigator.permissions?.query){const p=await navigator.permissions.query({name:"microphone"});permission={granted:"مجوز میکروفون داده شده است.",denied:"مجوز میکروفون رد شده است؛ از تنظیمات سایت آن را فعال کن.",prompt:"هنوز مجوز میکروفون داده نشده؛ هنگام ضبط یا فرمان صوتی درخواست می‌شود."}[p.state]||permission}}catch(e){}
+ add("مجوز میکروفون",!permission.startsWith("مجوز میکروفون رد"),permission);
+ const swReady="serviceWorker"in navigator;
+ add("حالت آفلاین",swReady,swReady?"مرورگر از Service Worker پشتیبانی می‌کند؛ یک بار برنامه را آنلاین باز کن تا فایل‌ها ذخیره شوند.":"مرورگر Service Worker را پشتیبانی نمی‌کند.");
+ try{const estimate=await navigator.storage?.estimate?.();if(estimate?.quota){const used=Math.round((estimate.usage||0)/1024/1024),quota=Math.round(estimate.quota/1024/1024);add("فضای ذخیره مرورگر",true,"حدود "+used+" مگابایت استفاده شده از "+quota+" مگابایت سهمیه تخمینی.")}}catch(e){}
+ const list=document.createElement("ul");list.className="diagnostic-list";
+ results.forEach(r=>{const li=document.createElement("li"),title=document.createElement("b"),detail=document.createElement("span");title.textContent=(r.ok?"✓ ":"! ")+r.label;detail.textContent=r.detail;li.className=r.ok?"diagnostic-ok":"diagnostic-warn";li.append(title,detail);list.append(li)});
+ box.replaceChildren(list);button.disabled=false;button.textContent="اجرای دوباره بررسی سازگاری";
+};
 function updateNet(){let online=navigator.onLine;$("net").textContent=online?"اتصال اینترنت برقرار":"بدون اتصال · حالت محلی";$("net").className="pill "+(online?"green":"")}
 window.addEventListener("online",updateNet);window.addEventListener("offline",updateNet);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushMapPersistence().catch(()=>{})});window.addEventListener("pagehide",()=>{flushMapPersistence().catch(()=>{})});updateNet();
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));["map","reader","settings"].forEach(id=>$(id).classList.toggle("hidden",id!==b.dataset.tab));if(b.dataset.tab==="reader")renderSequence()});
