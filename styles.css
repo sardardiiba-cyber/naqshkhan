@@ -96,3 +96,5 @@ footer{padding:25px 12px;color:#8a968c}
 .palette-color.selected{border:2px solid #2d7549;background:#edf6ef;font-weight:700}
 
 .cell-editor-actions{display:flex;gap:7px;flex-wrap:wrap}.cell-editor-actions button{font-size:11px;padding:8px 11px}
+
+.sample-size-control{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;margin:10px 0;padding:10px;border:1px solid var(--line,#ddd);border-radius:12px}.sample-size-control label{font-weight:700;font-size:13px}.sample-size-control input{grid-column:1/-1;width:100%;accent-color:var(--gold,#b58a3a)}.sample-size-control span{font-size:12px;color:var(--accent,#8a6b32)}.sample-size-control small{grid-column:1/-1;line-height:1.7;color:var(--muted,#777)}
