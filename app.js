@@ -810,11 +810,11 @@ $("backupFile").onchange=async e=>{
    if(!m||typeof m.mapId!=="string"||!m.mapId.trim()||(m.image!==null&&m.image!==undefined&&!validDataUrl(m.image)))return false;
    if(m.mapName!==undefined&&typeof m.mapName!=="string")return false;
    if(m.sequence!==undefined&&typeof m.sequence!=="string")return false;
-   if(m.rows!==undefined&&!finiteIn(m.rows,1,500))return false;
-   if(m.halfCols!==undefined&&!finiteIn(m.halfCols,1,500))return false;
+   if(m.rows!==undefined&&(!finiteIn(m.rows,1,500)||!Number.isInteger(m.rows)))return false;
+   if(m.halfCols!==undefined&&(!finiteIn(m.halfCols,1,500)||!Number.isInteger(m.halfCols)))return false;
    const rows=finiteIn(m.rows,1,500)?m.rows:500;
-   if(m.row!==undefined&&!finiteIn(m.row,1,rows))return false;
-   if(m.index!==undefined&&!finiteIn(m.index,0,200000))return false;
+   if(m.row!==undefined&&(!finiteIn(m.row,1,rows)||!Number.isInteger(m.row)))return false;
+   if(m.index!==undefined&&(!finiteIn(m.index,0,200000)||!Number.isInteger(m.index)))return false;
    if(m.completedRows!==undefined&&(!Array.isArray(m.completedRows)||m.completedRows.some(n=>!finiteIn(n,1,rows)||!Number.isInteger(n))))return false;
    if(m.colors!==undefined&&(!Array.isArray(m.colors)||!m.colors.length||!unique(m.colors,"code")||m.colors.some(c=>typeof c.name!=="string"||typeof c.code!=="string"||!c.code.trim()||typeof c.hex!=="string"||!/^#[0-9a-f]{6}$/i.test(c.hex))))return false;
    if(m.gridCorners!==undefined&&(!Array.isArray(m.gridCorners)||(m.gridCorners.length!==0&&m.gridCorners.length!==4)||m.gridCorners.some(p=>!p||!finiteIn(p.x,0,100000)||!finiteIn(p.y,0,100000))))return false;
