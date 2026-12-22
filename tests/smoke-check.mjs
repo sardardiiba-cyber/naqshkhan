@@ -8,12 +8,12 @@ const manifest = JSON.parse(fs.readFileSync("manifest.webmanifest", "utf8"));
 
 new vm.Script(app, { filename: "app.js" });
 
-const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/g)].map((m) => m[1]);
+const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map((m) => m[1]);
 const duplicateIds = [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
 if (duplicateIds.length) throw new Error("Duplicate HTML IDs: " + duplicateIds.join(", "));
 
 const idSet = new Set(ids);
-const references = [...app.matchAll(/\\$\\(["']([^"']+)["']\\)/g)].map((m) => m[1]);
+const references = [...app.matchAll(/\$\(["']([^"']+)["']\)/g)].map((m) => m[1]);
 const missingIds = [...new Set(references.filter((id) => !idSet.has(id)))];
 if (missingIds.length) throw new Error("Missing HTML IDs: " + missingIds.join(", "));
 
@@ -21,11 +21,11 @@ if (!manifest.name || !manifest.start_url || !Array.isArray(manifest.icons) || !
   throw new Error("Web app manifest is incomplete.");
 }
 
-const assetMatch = sw.match(/const ASSETS=\\[([^\\]]*)\\]/);
+const assetMatch = sw.match(/const ASSETS=\[([^\]]*)\]/);
 if (!assetMatch) throw new Error("Service worker asset list was not found.");
 const assets = [...assetMatch[1].matchAll(/["']([^"']+)["']/g)].map((m) => m[1]);
 for (const asset of assets) {
-  const localPath = asset.replace(/^\\.\\//, "");
+  const localPath = asset.replace(/^\.\\//, "");
   if (!fs.existsSync(localPath)) throw new Error("Missing offline asset: " + asset);
 }
 
