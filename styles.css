@@ -189,3 +189,18 @@ footer{text-align:center;color:#8b8e82;font-size:10px;padding:22px 12px 28px;bor
 .next-color-copy{border-right:1px solid #607263;padding-right:12px}
 .next-color-copy b{font-size:12px;color:#e5c9a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:420px){.reader-console{padding:11px}.reader-console-main{grid-template-columns:42px minmax(0,1fr) minmax(64px,.5fr);gap:9px}.active-swatch{width:40px;height:40px}.active-color-copy b{font-size:13px}.next-color-copy{padding-right:8px}}
+
+/* Manual grid boundary calibration */
+.grid-tool{margin-top:18px;padding:15px;border:1px solid #d8ddd3;background:#f8f7f1;border-radius:6px}
+.grid-tool-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.grid-tool-head h3{margin:0 0 4px;color:var(--forest);font-size:14px}
+.grid-tool-head p{margin:0;color:var(--muted);font-size:10px;line-height:1.8}
+.grid-tool-actions{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+.grid-tool-actions button{flex:1;min-width:135px}
+.grid-canvas{display:block;width:100%;height:auto;max-height:520px;object-fit:contain;background:#e8e9e1;border:1px solid #d2d7cd;touch-action:manipulation;cursor:crosshair}
+.grid-tool-legend{display:flex;flex-wrap:wrap;gap:15px;margin-top:9px;color:#66736a;font-size:10px}
+.grid-tool-legend span{display:flex;align-items:center;gap:6px}
+.grid-tool-legend i{display:inline-block;width:19px;height:3px;border-radius:3px}
+.legend-row{background:#d69b55}.legend-col{background:#42a58a}
+.grid-caution{display:block;margin-top:8px;color:#8a7658;font-size:10px;line-height:1.8}
+@media(max-width:420px){.grid-tool{padding:11px}.grid-tool-head{flex-direction:column}}
