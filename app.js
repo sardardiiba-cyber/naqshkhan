@@ -32,18 +32,18 @@ function renderColors(){
    const recordingMapId=state.mapId,recordingCode=String(c.code);
    if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){d.querySelector(".audio-state").textContent="ضبط صدا در این مرورگر پشتیبانی نمی‌شود؛ فایل صوتی را بارگذاری کن.";return}
    try{
-    if(activeRecorder&&activeRecorder.state==="recording")activeRecorder.stop();
-    activeStream=await navigator.mediaDevices.getUserMedia({audio:true});
-    const chunks=[];activeRecorder=new MediaRecorder(activeStream);
-    activeRecorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-    activeRecorder.onstop=async()=>{try{const blob=new Blob(chunks,{type:activeRecorder.mimeType||"audio/webm"});await saveColorAudio(recordingCode,blob,recordingMapId);d.querySelector(".audio-state").textContent="صدای «"+c.name+"، شماره "+c.code+"» ذخیره شد."}catch(e){d.querySelector(".audio-state").textContent="ذخیره صدا انجام نشد."}activeStream?.getTracks().forEach(t=>t.stop());activeStream=null;d.querySelector(".record-color").disabled=false;d.querySelector(".stop-color").disabled=true};
-    activeRecorder.start();d.querySelector(".record-color").disabled=true;d.querySelector(".stop-color").disabled=false;d.querySelector(".audio-state").textContent="در حال ضبط: "+c.name+"، شماره "+c.code;
+    if(activeRecorder&&activeRecorder.state!=="inactive"){d.querySelector(".audio-state").textContent="ابتدا ضبط صدای قبلی را متوقف کن.";return}
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true}),chunks=[],recorder=new MediaRecorder(stream);activeStream=stream;activeRecorder=recorder;
+    recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    recorder.onstop=async()=>{try{const blob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});await saveColorAudio(recordingCode,blob,recordingMapId);d.querySelector(".audio-state").textContent="صدای «"+c.name+"، شماره "+recordingCode+"» ذخیره شد."}catch(e){d.querySelector(".audio-state").textContent="ذخیره صدا انجام نشد."}stream.getTracks().forEach(t=>t.stop());if(activeRecorder===recorder){activeRecorder=null;activeStream=null}d.querySelector(".record-color").disabled=false;d.querySelector(".stop-color").disabled=true};
+    recorder.onerror=()=>{stream.getTracks().forEach(t=>t.stop());if(activeRecorder===recorder){activeRecorder=null;activeStream=null}d.querySelector(".audio-state").textContent="ضبط صدا با خطا متوقف شد."};
+    recorder.start();d.querySelector(".record-color").disabled=true;d.querySelector(".stop-color").disabled=false;d.querySelector(".audio-state").textContent="در حال ضبط: "+c.name+"، شماره "+recordingCode;
    }catch(e){d.querySelector(".audio-state").textContent="اجازه دسترسی به میکروفون داده نشد."}
   };
   d.querySelector(".stop-color").onclick=()=>{if(activeRecorder?.state==="recording")activeRecorder.stop()};
   d.querySelector(".upload-color").onclick=()=>d.querySelector(".audio-file").click();
   d.querySelector(".audio-file").onchange=async e=>{const f=e.target.files[0];if(!f)return;const uploadMapId=state.mapId,uploadCode=String(c.code);try{await saveColorAudio(uploadCode,f,uploadMapId);d.querySelector(".audio-state").textContent="فایل صدای "+c.name+" ذخیره شد."}catch(err){d.querySelector(".audio-state").textContent="ذخیره فایل انجام نشد."}e.target.value=""};
-  d.querySelector(".play-color").onclick=async()=>{const playMapId=state.mapId,playCode=String(c.code);try{const blob=await getColorAudio(playCode,playMapId);if(!blob){d.querySelector(".audio-state").textContent="برای این رنگ هنوز صدایی ذخیره نشده است.";return}const audio=new Audio(URL.createObjectURL(blob));audio.onended=()=>URL.revokeObjectURL(audio.src);await audio.play()}catch(e){d.querySelector(".audio-state").textContent="پخش فایل صوتی ممکن نشد."}};
+  d.querySelector(".play-color").onclick=async()=>{const playMapId=state.mapId,playCode=String(c.code);try{const blob=await getColorAudio(playCode,playMapId);if(!blob){d.querySelector(".audio-state").textContent="برای این رنگ هنوز صدایی ذخیره نشده است.";return}const url=URL.createObjectURL(blob),audio=new Audio(url),release=()=>{URL.revokeObjectURL(url);audio.onended=null;audio.onerror=null};audio.onended=release;audio.onerror=release;try{await audio.play()}catch(err){release();throw err}}catch(e){d.querySelector(".audio-state").textContent="پخش فایل صوتی ممکن نشد."}};
   d.querySelector(".delete-audio").onclick=async()=>{const deleteMapId=state.mapId,deleteCode=String(c.code);try{await deleteColorAudio(deleteCode,deleteMapId);d.querySelector(".audio-state").textContent="صدای اختصاصی این رنگ حذف شد."}catch(e){d.querySelector(".audio-state").textContent="حذف صدا ذخیره نشد."}};
   $("colors").append(d);
  });
@@ -559,7 +559,7 @@ function speakTest(){
   },250);
  }catch(e){$("voiceStatus").textContent="پخش صدا ممکن نشد. صفحه را در Google Chrome باز کن."}
 }
-$("testVoice").onclick=async()=>{let code=colors[0]?.code,mapId=state.mapId,colorName=colors[0]?.name;if(code){try{let clip=await getColorAudio(code,mapId);if(clip){let a=new Audio(URL.createObjectURL(clip));a.onended=()=>URL.revokeObjectURL(a.src);await a.play();$("voiceStatus").textContent="صدای اختصاصی رنگ "+colorName+" پخش شد.";return}}catch(e){}}speakTest()};
+$("testVoice").onclick=async()=>{let code=colors[0]?.code,mapId=state.mapId,colorName=colors[0]?.name;if(code){try{let clip=await getColorAudio(code,mapId);if(clip){const url=URL.createObjectURL(clip),a=new Audio(url),release=()=>{URL.revokeObjectURL(url);a.onended=null;a.onerror=null};a.onended=release;a.onerror=release;try{await a.play()}catch(err){release();throw err}$("voiceStatus").textContent="صدای اختصاصی رنگ "+colorName+" پخش شد.";return}}catch(e){}}speakTest()};
 $("groupMode").onchange=()=>{index=0;renderSequence();persistReader()};$("groupSize").onchange=()=>{index=0;renderSequence();persistReader()};$("sequence").oninput=()=>{index=0;renderSequence()};$("readMode").onchange=()=>{index=0;renderSequence()};$("rowNo").onchange=()=>{const total=Math.max(1,+$("rows").value||state.rows||1);$("rowNo").value=Math.max(1,Math.min(total,+$("rowNo").value||1));state.row=+$("rowNo").value;persistReader();showCurrent()};$("direction").onchange=()=>{state.direction=$("direction").value;persistReader();updateReaderMap()};renderSequence();
 let listening=false,recognitionStarting=false,recognitionRestartTimer=null,voiceCommandBusy=false,lastVoiceCommandText="",lastVoiceCommandAt=0,recognitionRetryDelay=900;
 function normalizeVoiceText(value){
@@ -680,22 +680,25 @@ $("backupFile").onchange=async e=>{
  try{
   const backup=JSON.parse(await file.text());
   if(backup.format!=="naqshkhan-backup"||backup.version!==2||!Array.isArray(backup.maps)||!Array.isArray(backup.images)||!Array.isArray(backup.clips))throw Error("ساختار یا نسخه فایل پشتیبان معتبر نیست.");
-  if(backup.maps.some(m=>!m||typeof m.mapId!=="string"||!m.mapId.trim()))throw Error("یکی از نقشه‌ها شناسه معتبر ندارد.");
-  if(backup.images.some(x=>!x||typeof x.id!=="string"||typeof x.data!=="string"||!x.data.startsWith("data:")))throw Error("اطلاعات یکی از تصویرهای پشتیبان ناقص است.");
-  if(backup.clips.some(x=>!x||typeof x.code!=="string"||!x.code.trim()||(x.deleted!==true&&(typeof x.data!=="string"||!x.data.startsWith("data:")))))throw Error("اطلاعات یکی از صداهای پشتیبان ناقص است.");
+  const validDataUrl=v=>typeof v==="string"&&/^data:[^,]+;base64,[A-Za-z0-9+/]+=*$/i.test(v),unique=(arr,key)=>new Set(arr.map(x=>x[key])).size===arr.length;
+  if(!unique(backup.maps,"mapId")||backup.maps.some(m=>!m||typeof m.mapId!=="string"||!m.mapId.trim()||(m.image!==null&&m.image!==undefined&&!validDataUrl(m.image))||(m.sequence!==undefined&&typeof m.sequence!=="string")||(m.colors!==undefined&&(!Array.isArray(m.colors)||m.colors.some(c=>!c||typeof c.name!=="string"||typeof c.code!=="string"||!c.code.trim()||typeof c.hex!=="string"||!/^#[0-9a-f]{6}$/i.test(c.hex))))))throw Error("اطلاعات یکی از نقشه‌ها ناقص یا تکراری است.");
+  if(!unique(backup.images,"id")||backup.images.some(x=>!x||typeof x.id!=="string"||!x.id.trim()||!validDataUrl(x.data)))throw Error("اطلاعات یکی از تصویرهای پشتیبان ناقص یا تکراری است.");
+  if(!unique(backup.clips,"code")||backup.clips.some(x=>!x||typeof x.code!=="string"||!x.code.trim()||(x.mapId!==undefined&&x.mapId!==null&&typeof x.mapId!=="string")||(x.deleted!==true&&!validDataUrl(x.data))))throw Error("اطلاعات یکی از صداهای پشتیبان ناقص یا تکراری است.");
+  if(backup.currentState!==null&&backup.currentState!==undefined&&(typeof backup.currentState!=="object"||Array.isArray(backup.currentState)))throw Error("وضعیت جاری در فایل پشتیبان معتبر نیست.");
   if(!confirm("بازیابی "+backup.maps.length+" نقشه، "+backup.images.length+" تصویر و "+backup.clips.length+" فایل صوتی انجام شود؟ اطلاعات هم‌نام جایگزین می‌شوند."))return;
   const images=backup.images.map(x=>({id:x.id,updated:x.updated||Date.now(),blob:dataURLToBlob(x.data)}));
   const clips=backup.clips.map(x=>({code:String(x.code),...(x.mapId?{mapId:String(x.mapId)}:{}),...(x.colorCode!==undefined&&x.colorCode!==null?{colorCode:String(x.colorCode)}:{}),updated:x.updated||Date.now(),disabled:x.deleted===true,blob:x.deleted===true?null:dataURLToBlob(x.data)}));
   await restoreBackupAtomically(backup.maps,images,clips);
-  if(backup.currentState)localStorage.setItem("naqshkhan-state",JSON.stringify(backup.currentState));
+  if(backup.currentState){try{localStorage.setItem("naqshkhan-state",JSON.stringify(backup.currentState))}catch(e){notify("اطلاعات اصلی بازیابی شد، اما تنظیمات جاری در حافظه مرورگر جا نشد؛ نقشه را از فهرست باز کن.")}}
   await refreshMapList();
-  if(backup.currentState?.mapId)await openSavedMap(backup.currentState.mapId);
+  if(backup.currentState?.mapId&&backup.maps.some(m=>m.mapId===backup.currentState.mapId))await openSavedMap(backup.currentState.mapId);
   notify("بازیابی پشتیبان کامل شد. همه اطلاعات در یک تراکنش ذخیره شدند.");
  }catch(err){notify("بازیابی انجام نشد: "+err.message)}
  finally{btn.disabled=false;e.target.value=""}
 };
 
-$("clear").onclick=()=>{if(confirm("تمام اطلاعات نقشه‌خوان از این مرورگر پاک شود؟")){localStorage.removeItem("naqshkhan-state");location.reload()}};
+async function clearAllLocalData(){const db=await audioDB;return new Promise((resolve,reject)=>{const tx=db.transaction(["maps","images","clips"],"readwrite");["maps","images","clips"].forEach(name=>tx.objectStore(name).clear());tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("پاک‌سازی پایگاه داده انجام نشد"));tx.onabort=()=>reject(tx.error||Error("پاک‌سازی لغو شد"))})}
+$("clear").onclick=async()=>{if(!confirm("تمام نقشه‌ها، تصویرهای اصلی، صداهای اختصاصی و تنظیمات این مرورگر برای همیشه پاک شوند؟ این کار بازگشت‌پذیر نیست؛ قبل از آن پشتیبان بگیر."))return;const btn=$("clear");btn.disabled=true;try{stop();await mapSaveQueue.catch(()=>{});await clearAllLocalData();localStorage.removeItem("naqshkhan-state");location.reload()}catch(e){btn.disabled=false;notify("پاک‌سازی کامل نشد: "+e.message)}};
 
 async function saveMapRecord(){
  const record={...state,colors:colors.map(c=>({...c})),completedRows:[...(state.completedRows||[])],gridCorners:(state.gridCorners||[]).map(p=>({...p})),gridRowOffsets:[...(state.gridRowOffsets||[])],gridColOffsets:[...(state.gridColOffsets||[])],sequence:$("sequence").value,readMode:$("readMode").value,direction:$("direction").value,row:+$("rowNo").value||1,updated:Date.now()};
