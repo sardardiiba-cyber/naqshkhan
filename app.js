@@ -132,7 +132,11 @@ function hexOf(r,g,b){return "#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.rou
 let sampledCodes=[],calibrationPoints=[],sampleImageReady=false;
 function drawSampleImage(){
  const c=$("sampleCanvas"); if(!c||!state.image)return;
- const im=new Image(); im.onload=()=>{c.width=im.naturalWidth;c.height=im.naturalHeight;const ctx=c.getContext("2d");ctx.drawImage(im,0,0);sampleImageReady=true;$("sampleStatus").textContent="تصویر آماده است. روی مرکز اولین خانه در جهت خواندن بزن.";};im.onerror=()=>$("sampleStatus").textContent="تصویر ذخیره‌شده باز نشد؛ دوباره نقشه را ذخیره کن.";im.src=state.image;
+ const im=new Image(); im.onload=()=>{c.width=im.naturalWidth;c.height=im.naturalHeight;const ctx=c.getContext("2d");ctx.drawImage(im,0,0);sampleImageReady=true;drawCalibrationMarkers();$("sampleStatus").textContent="تصویر آماده است. مرکز اولین خانه را در جهت خواندن لمس کن.";};im.onerror=()=>$("sampleStatus").textContent="تصویر ذخیره‌شده باز نشد؛ دوباره نقشه را ذخیره کن.";im.src=state.image;
+}
+function drawCalibrationMarkers(){
+ const c=$("sampleCanvas");if(!c||!sampleImageReady)return;const ctx=c.getContext("2d"),r=Math.max(7,Math.min(c.width,c.height)*.012);
+ calibrationPoints.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle="#e33f32";ctx.fill();ctx.lineWidth=Math.max(2,r*.25);ctx.strokeStyle="#fff";ctx.stroke();ctx.fillStyle="#fff";ctx.font="bold "+Math.max(12,r*1.3)+"px sans-serif";ctx.fillText(String(i+1),p.x+r+2,p.y-r-2)});
 }
 function sampleAt(x,y){
  const c=$("sampleCanvas"),ctx=c.getContext("2d",{willReadFrequently:true}),sx=Math.max(0,Math.min(c.width-1,Math.round(x))),sy=Math.max(0,Math.min(c.height-1,Math.round(y)));
@@ -143,16 +147,18 @@ function sampleAt(x,y){
 }
 function pointFromEvent(e){const c=$("sampleCanvas"),r=c.getBoundingClientRect();return {x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height}}
 function finishCalibratedRow(){
- const [a,b]=calibrationPoints,n=Math.max(1,Math.min(500,+$("halfCols").value||1));sampledCodes=[];
- for(let i=0;i<n;i++){const t=n===1?0:i/(n-1),x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;sampledCodes.push(sampleAt(x,y).color.code)}
+ const [a,m,b]=calibrationPoints,n=Math.max(1,Math.min(500,+$("halfCols").value||1));sampledCodes=[];
+ const control={x:2*m.x-(a.x+b.x)/2,y:2*m.y-(a.y+b.y)/2};
+ for(let i=0;i<n;i++){const t=n===1?0:i/(n-1),u=1-t,x=u*u*a.x+2*u*t*control.x+t*t*b.x,y=u*u*a.y+2*u*t*control.y+t*t*b.y;sampledCodes.push(sampleAt(x,y).color.code)}
  $("sequence").value=sampledCodes.join(",");index=0;renderSequence();
- $("sampleStatus").textContent="نمونه‌برداری "+n+" خانه انجام شد. اگر خانه‌ها دقیقاً روی یک خط نیستند یا رنگی اشتباه است، نقاط ابتدا و انتها را دوباره انتخاب کن؛ نتیجه را قبل از شروع بررسی کن.";
- calibrationPoints=[];const c=$("sampleCanvas");c.dataset.calibrating="no";
+ $("sampleStatus").textContent="نمونه‌برداری "+n+" خانه روی مسیر سه‌نقطه‌ای انجام شد. نتیجه رنگ‌ها را بازبینی کن؛ هر نقطه را وسط خانه بگذار، نه روی خط جداکننده.";
+ calibrationPoints=[];drawSampleImage();
 }
 $("sampleCanvas")?.addEventListener("click",e=>{
  if(!sampleImageReady){$("sampleStatus").textContent="ابتدا دکمه آماده‌سازی تصویر را بزن و صبر کن تا تصویر ظاهر شود.";return}
  const p=pointFromEvent(e);calibrationPoints.push(p);
- if(calibrationPoints.length===1){$("sampleStatus").textContent="نقطه اول ثبت شد. حالا روی مرکز آخرین خانه در همان ردیف بزن."}
+ if(calibrationPoints.length===1){drawCalibrationMarkers();$("sampleStatus").textContent="نقطه ۱ ثبت شد. حالا مرکز خانه میانی همین ردیف را لمس کن."}
+ else if(calibrationPoints.length===2){drawCalibrationMarkers();$("sampleStatus").textContent="نقطه ۲ ثبت شد. حالا مرکز آخرین خانه همان ردیف را لمس کن."}
  else finishCalibratedRow();
 });
 $("beginSampling").onclick=()=>{if(!state.image){$("sampleStatus").textContent="ابتدا عکس نقشه را در بخش نقشه ذخیره کن.";return}sampledCodes=[];calibrationPoints=[];sampleImageReady=false;$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent="در حال آماده‌کردن تصویر…";drawSampleImage()};
