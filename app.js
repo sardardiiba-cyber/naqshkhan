@@ -18,7 +18,7 @@ $("runDiagnostics").onclick=async()=>{
  try{await audioDB;results[results.length-1]={label:"ذخیره‌سازی IndexedDB",ok:true,detail:"پایگاه محلی آماده است."}}catch(e){results[results.length-1]={label:"ذخیره‌سازی IndexedDB",ok:false,detail:"پایگاه داده در دسترس نیست؛ فضای دستگاه یا تنظیمات مرورگر را بررسی کن."}}
  add("پخش گفتار دستگاه","speechSynthesis"in window,"speechSynthesis"in window?"مرورگر قابلیت گفتار دارد.":"مرورگر API گفتار را پشتیبانی نمی‌کند.");
  const voices=("speechSynthesis"in window)?speechSynthesis.getVoices():[],faVoice=voices.some(v=>/^fa([_-]|$)/i.test(v.lang));
- add("صدای فارسی نصب‌شده",faVoice,faVoice?"صدای فارسی در فهرست دستگاه پیدا شد.":"صدای فارسی پیدا نشد؛ ممکن است لازم باشد صدای فارسی را در تنظیمات گوشی نصب کنی.");
+ add("صدای فارسی نصب‌شده",faVoice,faVoice?"صدای فارسی در فهرست دستگاه پیدا شد.":voices.length?"صدای فارسی پیدا نشد؛ ممکن است لازم باشد صدای فارسی را در تنظیمات گوشی نصب کنی.":"فهرست صداها هنوز بارگذاری نشده؛ چند ثانیه بعد دوباره بررسی کن.");
  const recognitionSupported=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
  add("تشخیص فرمان با میکروفون",recognitionSupported,recognitionSupported?"مرورگر API تشخیص گفتار دارد؛ عملکرد آن ممکن است به اینترنت وابسته باشد.":"این مرورگر تشخیص گفتار را پشتیبانی نمی‌کند؛ Chrome به‌روز را امتحان کن.");
  const recorderSupported=!!(navigator.mediaDevices?.getUserMedia&&window.MediaRecorder);
@@ -26,8 +26,8 @@ $("runDiagnostics").onclick=async()=>{
  let permission="وضعیت مجوز بدون درخواست بررسی نشد.";
  try{if(navigator.permissions?.query){const p=await navigator.permissions.query({name:"microphone"});permission={granted:"مجوز میکروفون داده شده است.",denied:"مجوز میکروفون رد شده است؛ از تنظیمات سایت آن را فعال کن.",prompt:"هنوز مجوز میکروفون داده نشده؛ هنگام ضبط یا فرمان صوتی درخواست می‌شود."}[p.state]||permission}}catch(e){}
  add("مجوز میکروفون",!permission.startsWith("مجوز میکروفون رد"),permission);
- const swReady="serviceWorker"in navigator;
- add("حالت آفلاین",swReady,swReady?"مرورگر از Service Worker پشتیبانی می‌کند؛ یک بار برنامه را آنلاین باز کن تا فایل‌ها ذخیره شوند.":"مرورگر Service Worker را پشتیبانی نمی‌کند.");
+ const swReady="serviceWorker"in navigator;let registration=null;if(swReady){try{registration=await navigator.serviceWorker.getRegistration()}catch(e){}}
+ add("حالت آفلاین",!!registration,registration?"Service Worker برای این صفحه ثبت شده است.":swReady?"پشتیبانی وجود دارد اما Service Worker هنوز ثبت نشده؛ صفحه را با اینترنت و HTTPS یک بار باز و دوباره بررسی کن.":"مرورگر Service Worker را پشتیبانی نمی‌کند.");
  try{const estimate=await navigator.storage?.estimate?.();if(estimate?.quota){const used=Math.round((estimate.usage||0)/1024/1024),quota=Math.round(estimate.quota/1024/1024);add("فضای ذخیره مرورگر",true,"حدود "+used+" مگابایت استفاده شده از "+quota+" مگابایت سهمیه تخمینی.")}}catch(e){}
  const list=document.createElement("ul");list.className="diagnostic-list";
  results.forEach(r=>{const li=document.createElement("li"),title=document.createElement("b"),detail=document.createElement("span");title.textContent=(r.ok?"✓ ":"! ")+r.label;detail.textContent=r.detail;li.className=r.ok?"diagnostic-ok":"diagnostic-warn";li.append(title,detail);list.append(li)});
