@@ -81,7 +81,7 @@ function renderColors(){
   ins[0].oninput=()=>{c.hex=ins[0].value;renderSequence()};
   ins[1].onchange=()=>{c.name=ins[1].value;d.querySelector(".audio-state").textContent="عبارت پیشنهادی: "+c.name+"، شماره "+c.code;persistReader()};
   ins[2].onchange=async()=>{const next=ins[2].value.trim(),old=c.code;if(!next||colors.some((x,j)=>j!==i&&x.code===next)){ins[2].value=old;notify("کد رنگ باید خالی نباشد و با کد رنگ دیگری تکرار نشود.");return}if(activeRecorder){ins[2].value=old;notify("هنگام ضبط صدا، کد رنگ را تغییر نده؛ ابتدا ضبط را متوقف کن.");return}try{await renameColorAudio(old,next,state.mapId);c.code=next;d.querySelector(".audio-state").textContent="عبارت پیشنهادی: "+c.name+"، شماره "+c.code;renderSequence();persistReader()}catch(e){ins[2].value=old;notify(e.message||"انتقال صدای رنگ انجام نشد.")}};
-  d.querySelector(".remove-color").onclick=()=>{if(activeRecorder){notify("هنگام ضبط صدا، رنگ را حذف نکن؛ ابتدا ضبط را متوقف کن.");return}if(colors.length<=1){notify("حداقل یک رنگ باید در نقشه باقی بماند.");return}if(confirm("این رنگ و صدای ذخیره‌شده آن حذف شود؟")){const mapId=state.mapId,code=c.code;deleteColorAudio(code,mapId).catch(()=>notify("حذف صدای این رنگ ذخیره نشد."));colors.splice(i,1);renderColors();renderSequence();persistReader()}};
+  d.querySelector(".remove-color").onclick=async()=>{if(activeRecorder){notify("هنگام ضبط صدا، رنگ را حذف نکن؛ ابتدا ضبط را متوقف کن.");return}if(colors.length<=1){notify("حداقل یک رنگ باید در نقشه باقی بماند.");return}if(!confirm("این رنگ و صدای ذخیره‌شده آن حذف شود؟"))return;const mapId=state.mapId,code=String(c.code),colorList=colors,button=d.querySelector(".remove-color");button.disabled=true;try{await deleteColorAudio(code,mapId);if(state.mapId!==mapId||colors!==colorList)return;const currentIndex=colorList.indexOf(c);if(currentIndex<0)return;colorList.splice(currentIndex,1);renderColors();renderSequence();persistReader();notify("رنگ و صدای اختصاصی آن حذف شد.")}catch(e){button.disabled=false;if(state.mapId===mapId)notify("حذف صدای این رنگ ذخیره نشد؛ رنگ حذف نشد. دوباره تلاش کن.")}};
   d.querySelector(".record-color").onclick=async()=>{
    const recordingMapId=state.mapId,recordingCode=String(c.code);
    if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){d.querySelector(".audio-state").textContent="ضبط صدا در این مرورگر پشتیبانی نمی‌شود؛ فایل صوتی را بارگذاری کن.";return}
@@ -749,6 +749,7 @@ function startRecognition(){
   const rec=new SR();recognition=rec;rec.lang="fa-IR";rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=5;
   rec.onstart=()=>{if(rec!==recognition)return;recognitionStarting=true;recognitionRetryDelay=900;$("listen").textContent="میکروفون فعال است · خاموش‌کردن";$("commandStatus").textContent="گوش می‌دهم؛ فرمان را کوتاه و واضح بگو."};
   rec.onresult=e=>{
+   if(rec!==recognition||!listening)return;
    for(let i=e.resultIndex;i<e.results.length;i++){
     const result=e.results[i];if(!result.isFinal)continue;
     let best="",bestScore=-1;
