@@ -280,10 +280,14 @@ $("gridCanvas").addEventListener("click",e=>{
  $("gridStatus").textContent="گوشه "+gridCorners.length+" انتخاب شد؛ در ذره‌بین دقیقش کن و تأیید را بزن.";
 });
 $("rows").addEventListener("change",()=>{
+ const value=Math.max(1,Math.min(500,Math.round(+$("rows").value||1)));$("rows").value=value;state.rows=value;
  if(gridCorners.length===4){gridRowOffsets=[];gridAnalysisStats=null;persistGridCalibration();drawGridOverlay();$("gridStatus").textContent="تعداد ردیف تغییر کرد؛ خطوط افقی به حالت اولیه برگشتند. در صورت نیاز تحلیل را دوباره اجرا کن."}
+ persistReader();
 });
 $("halfCols").addEventListener("change",()=>{
+ const value=Math.max(1,Math.min(500,Math.round(+$("halfCols").value||1)));$("halfCols").value=value;state.halfCols=value;
  if(gridCorners.length===4){gridColOffsets=[];gridAnalysisStats=null;persistGridCalibration();drawGridOverlay();$("gridStatus").textContent="تعداد خانه‌ها تغییر کرد؛ خطوط عمودی به حالت اولیه برگشتند. در صورت نیاز تحلیل را دوباره اجرا کن."}
+ persistReader();
 });
 $("readMode").addEventListener("change",()=>{if(gridCorners.length===4){gridColOffsets=[];gridAnalysisStats=null;persistGridCalibration();drawGridOverlay();$("gridStatus").textContent="حالت قرینه‌سازی تغییر کرد؛ خطوط عمودی به حالت اولیه برگشتند."}});
 
@@ -657,7 +661,7 @@ function startRecognition(){
     const result=e.results[i];if(!result.isFinal)continue;
     let best="",bestScore=-1;
     for(let j=0;j<result.length;j++){const phrase=result[j].transcript||"",hits=commandMatches(phrase),score=hits.length?hits[0].score:0;if(score>bestScore){best=phrase;bestScore=score}}
-    if(best.trim()){commandQueue=commandQueue.then(()=>command(best)).catch(err=>{$("commandStatus").textContent="اجرای فرمان با خطا روبه‌رو شد: "+(err?.message||"خطای نامشخص")})}
+    if(best.trim()){const normalized=normalizeVoiceText(best),now=Date.now();if(normalized&&normalized===lastVoiceCommandText&&now-lastVoiceCommandAt<1800)continue;lastVoiceCommandText=normalized;lastVoiceCommandAt=now;commandQueue=commandQueue.then(()=>command(best)).catch(err=>{$("commandStatus").textContent="اجرای فرمان با خطا روبه‌رو شد: "+(err?.message||"خطای نامشخص")})}
    }
   };
   rec.onerror=e=>{
