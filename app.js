@@ -138,20 +138,31 @@ function drawCalibrationMarkers(){
  const c=$("sampleCanvas");if(!c||!sampleImageReady)return;const ctx=c.getContext("2d"),r=Math.max(7,Math.min(c.width,c.height)*.012);
  calibrationPoints.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle="#e33f32";ctx.fill();ctx.lineWidth=Math.max(2,r*.25);ctx.strokeStyle="#fff";ctx.stroke();ctx.fillStyle="#fff";ctx.font="bold "+Math.max(12,r*1.3)+"px sans-serif";ctx.fillText(String(i+1),p.x+r+2,p.y-r-2)});
 }
-function sampleAt(x,y){
- const c=$("sampleCanvas"),ctx=c.getContext("2d",{willReadFrequently:true}),sx=Math.max(0,Math.min(c.width-1,Math.round(x))),sy=Math.max(0,Math.min(c.height-1,Math.round(y)));
- const left=Math.max(0,sx-2),top=Math.max(0,sy-2),w=Math.min(5,c.width-left),h=Math.min(5,c.height-top),d=ctx.getImageData(left,top,w,h).data;
- let rr=[],gg=[],bb=[];for(let i=0;i<d.length;i+=4){rr.push(d[i]);gg.push(d[i+1]);bb.push(d[i+2])}const mid=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)],sample=[mid(rr),mid(gg),mid(bb)];
+function sampleAt(x,y,spacing=12,nx=0,ny=1){
+ const c=$("sampleCanvas"),ctx=c.getContext("2d",{willReadFrequently:true}),rr=[],gg=[],bb=[];
+ // سه ناحیه کوچک در عرض ردیف؛ با حذف اثر خطوط مرزی و نویز یک نقطه‌ای
+ const offsets=[-.18,0,.18],radius=Math.max(1,Math.min(3,Math.round(spacing*.045)));
+ for(const off of offsets){
+  const sx=Math.max(0,Math.min(c.width-1,Math.round(x+nx*spacing*off))),sy=Math.max(0,Math.min(c.height-1,Math.round(y+ny*spacing*off)));
+  const left=Math.max(0,sx-radius),top=Math.max(0,sy-radius),w=Math.min(radius*2+1,c.width-left),h=Math.min(radius*2+1,c.height-top),d=ctx.getImageData(left,top,w,h).data;
+  for(let i=0;i<d.length;i+=4){rr.push(d[i]);gg.push(d[i+1]);bb.push(d[i+2])}
+ }
+ const mid=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)],sample=[mid(rr),mid(gg),mid(bb)];
  let best=null,dist=Infinity;for(const color of colors){const q=rgb(color.hex),v=(sample[0]-q[0])**2+(sample[1]-q[1])**2+(sample[2]-q[2])**2;if(v<dist){dist=v;best=color}}
- return {color:best,distance:Math.sqrt(dist)};
+ return {color:best,distance:Math.sqrt(dist),sample};
 }
 function pointFromEvent(e){const c=$("sampleCanvas"),r=c.getBoundingClientRect();return {x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height}}
 function finishCalibratedRow(){
  const [a,m,b]=calibrationPoints,n=Math.max(1,Math.min(500,+$("halfCols").value||1));sampledCodes=[];
  const control={x:2*m.x-(a.x+b.x)/2,y:2*m.y-(a.y+b.y)/2};
- for(let i=0;i<n;i++){const t=n===1?0:i/(n-1),u=1-t,x=u*u*a.x+2*u*t*control.x+t*t*b.x,y=u*u*a.y+2*u*t*control.y+t*t*b.y;sampledCodes.push(sampleAt(x,y).color.code)}
+ const uncertain=[];
+ for(let i=0;i<n;i++){
+  const t=n===1?0:i/(n-1),u=1-t,x=u*u*a.x+2*u*t*control.x+t*t*b.x,y=u*u*a.y+2*u*t*control.y+t*t*b.y;
+  const dx=2*u*(control.x-a.x)+2*t*(b.x-control.x),dy=2*u*(control.y-a.y)+2*t*(b.y-control.y),len=Math.hypot(dx,dy)||1;
+  const hit=sampleAt(x,y,Math.max(4,len/Math.max(1,n-1)), -dy/len,dx/len);sampledCodes.push(hit.color.code);if(hit.distance>68)uncertain.push(i+1);
+ }
  $("sequence").value=sampledCodes.join(",");index=0;renderSequence();
- $("sampleStatus").textContent="نمونه‌برداری "+n+" خانه روی مسیر سه‌نقطه‌ای انجام شد. نتیجه رنگ‌ها را بازبینی کن؛ هر نقطه را وسط خانه بگذار، نه روی خط جداکننده.";
+ $("sampleStatus").textContent="نمونه‌برداری چندناحیه‌ای "+n+" خانه انجام شد. "+(uncertain.length?"خانه‌های مشکوک: "+uncertain.slice(0,30).join("، ")+(uncertain.length>30?" و "+(uncertain.length-30)+" مورد دیگر":"")+". رنگ این خانه‌ها را دستی بررسی کن.":"فاصله رنگ‌ها مناسب بود؛ با این حال نتیجه را با تصویر مقایسه کن.")+" آستانه مشکوک بودن تقریبی است و به نور عکس وابسته است.";
  calibrationPoints=[];drawSampleImage();
 }
 $("sampleCanvas")?.addEventListener("click",e=>{
