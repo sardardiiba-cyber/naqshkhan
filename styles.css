@@ -73,3 +73,5 @@ footer{padding:25px 12px;color:#8a968c}
 .audio-tools button{font:500 11px Vazirmatn,sans-serif;padding:7px 10px;min-height:34px}
 .audio-state{grid-column:1/-1;color:#65776b;font-size:10px;line-height:1.7}
 @media(max-width:600px){.color-row-audio{grid-template-columns:34px minmax(70px,1fr) 58px 28px}.audio-tools button{flex:1;min-width:80px}}
+
+#canvas{touch-action:manipulation;cursor:crosshair}#rectifyStatus{min-height:22px;text-align:right}.image-area #rectifyImage{max-width:360px;margin-inline:auto}
