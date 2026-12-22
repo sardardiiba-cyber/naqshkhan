@@ -64,3 +64,5 @@ footer{padding:25px 12px;color:#8a968c}
 #voiceStatus{min-height:22px}
 .voice-box .grid{margin:8px 0}
 @media(max-width:600px){.row-actions{display:grid;grid-template-columns:1fr 1fr}.row-actions #autoDetect{grid-column:1/-1}.row-actions button{width:100%}}
+
+.sample-canvas{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;background:#eef2ee;border:1px solid #dce5dd;border-radius:10px;touch-action:manipulation;cursor:crosshair}.sample-canvas:empty{display:none}
