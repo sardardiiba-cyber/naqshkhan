@@ -131,7 +131,25 @@ function updateReaderMap(){let box=$("readerMap"),img=$("readerMapImage");if(!st
 function rowIsCompleted(row){return (state.completedRows||[]).includes(+row)}
 function updateRowProgress(){const total=Math.max(1,+$("rows").value||state.rows||1),done=(state.completedRows||[]).filter(n=>n>=1&&n<=total).length,row=+$("rowNo").value||1;$("rowProgress").textContent="ردیف‌های تکمیل‌شده: "+done+" از "+total+" · ردیف فعلی: "+row+ (rowIsCompleted(row)?" · تکمیل‌شده":" · در حال کار");$("markRowDone").textContent=rowIsCompleted(row)?"لغو تکمیل این ردیف":"علامت‌گذاری ردیف به‌عنوان تکمیل‌شده";$("markRowDone").classList.toggle("completed",rowIsCompleted(row))}
 function markRowCompleted(row,done=true){const n=+row||1;state.completedRows=state.completedRows||[];state.completedRows=done?[...new Set([...state.completedRows,n])].sort((a,b)=>a-b):state.completedRows.filter(x=>x!==n);persistReader();updateRowProgress()}
-function showCurrent(){let a=fullSequence(),c=colorByCode(a[index]||"");updateRowProgress();$("currentColor").textContent=a.length?"ردیف "+($("rowNo").value||1)+" · خانه "+(index+1)+" از "+a.length+" · "+c.name+" · شماره "+c.code:"توالی را وارد کن";$("readState").textContent=timer?"در حال خواندن":"آماده";[...$("sequencePreview").children].forEach((el,i)=>el.classList.toggle("active-cell",i===index));let active=$("sequencePreview").children[index];if(active)active.scrollIntoView({block:"nearest",inline:"center",behavior:"smooth"});updateReaderMap()}
+function showCurrent(){
+ const a=fullSequence(),c=colorByCode(a[index]||""),next=a[index+1]?colorByCode(a[index+1]):null;
+ const total=a.length,done=total?Math.min(total,index+1):0,percent=total?Math.round(done/total*100):0;
+ updateRowProgress();
+ $("currentColor").textContent=total?"ردیف "+($("rowNo").value||1)+" · خانه "+(index+1)+" از "+total+" · "+c.name+" · شماره "+c.code:"توالی را وارد کن";
+ $("readState").textContent=timer?"در حال خواندن":"آماده";
+ const step=$("readerStepState"),pct=$("readingProgressText"),fill=$("readingProgressFill"),swatch=$("activeColorSwatch"),name=$("activeColorName"),meta=$("activeColorMeta"),nextName=$("nextColorName");
+ if(step)step.textContent=timer?"در حال خواندن":"آماده خواندن";
+ if(pct)pct.textContent=percent.toLocaleString("fa-IR")+"٪";
+ if(fill)fill.style.width=percent+"%";
+ if(swatch){swatch.style.background=c.hex||"#778078";swatch.setAttribute("aria-label","رنگ "+(c.name||"تعریف‌نشده"))}
+ if(name)name.textContent=total?c.name:"هنوز خانه‌ای انتخاب نشده";
+ if(meta)meta.textContent=total?"خانه "+(index+1).toLocaleString("fa-IR")+" از "+total.toLocaleString("fa-IR")+" · کد نخ "+(c.code||"—"):"پس از واردکردن توالی نمایش داده می‌شود";
+ if(nextName)nextName.textContent=next?next.name:"پایان توالی";
+ [...$("sequencePreview").children].forEach((el,i)=>el.classList.toggle("active-cell",i===index));
+ let active=$("sequencePreview").children[index];
+ if(active)active.scrollIntoView({block:"nearest",inline:"center",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+ updateReaderMap();
+}
 function countWord(n){const words={1:"یک",2:"دو",3:"سه",4:"چهار",5:"پنج",6:"شش",7:"هفت",8:"هشت",9:"نه",10:"ده"};return words[n]||String(n)}
 function getSpeechChunk(){
  const a=fullSequence();if(!a.length)return {count:0,text:""};
