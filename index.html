@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17251f"><meta name="description" content="نقشه‌خوان صوتی قالی‌بافی؛ پردازش محلی و استفاده آفلاین">
+<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css">
+<title>نقشه‌خوان قالی</title>
+</head>
+<body>
+<header><div class="brand"><div class="mark">ن</div><div><b>نقشه‌خوان قالی</b><small>دستیار هوشمند بافنده</small></div></div><span id="net" class="pill">در حال بررسی اتصال…</span></header>
+<main>
+<section class="hero"><div><p class="eyebrow">نسخه آزمایشی · مرحله اول</p><h1>نقشه را بسپار،<br>با خیال راحت بباف.</h1><p>ورود نقشه، تنظیم ردیف و رنگ، قرینه‌خوانی و راهنمای صوتی؛ با ذخیره‌سازی روی همین دستگاه.</p></div><div class="hero-icon">▦</div></section>
+<nav class="tabs"><button class="tab active" data-tab="map">نقشه</button><button class="tab" data-tab="reader">خواندن</button><button class="tab" data-tab="settings">تنظیمات</button></nav>
+<section id="map" class="panel">
+<div class="section-head"><div><h2>۱. افزودن نقشه</h2><p>عکس را انتخاب کن؛ اصل تصویر روی دستگاه می‌ماند.</p></div><label class="primary file-btn">انتخاب عکس<input id="file" type="file" accept="image/*" capture="environment"></label></div>
+<div id="empty" class="empty"><div class="empty-icon">▧</div><b>هنوز نقشه‌ای وارد نشده</b><span>برای شروع، عکس نقشه قالی را انتخاب کن.</span></div>
+<div id="imageArea" class="image-area hidden"><canvas id="canvas"></canvas><div class="hint">برای نسخه آزمایشی، محدوده را با مقادیر برش تنظیم کن.</div></div>
+<div class="controls"><label>برش از چپ <input id="cropX" type="range" min="0" max="30" value="0"></label><label>برش از بالا <input id="cropY" type="range" min="0" max="30" value="0"></label><label>برش از راست <input id="cropR" type="range" min="70" max="100" value="100"></label><label>برش از پایین <input id="cropB" type="range" min="70" max="100" value="100"></label></div>
+<div class="grid two"><label>تعداد ردیف‌های قابل خواندن<input id="rows" type="number" min="1" value="300"></label><label>تعداد خانه در نیمه اول<input id="halfCols" type="number" min="1" value="100"></label></div>
+<div class="notice">تشخیص خودکار شبکه و اصلاح هوشمند تصویر هنوز در این نسخه فعال نشده است. در این مرحله تصویر ذخیره می‌شود و تنظیمات ساختار نقشه را دستی وارد می‌کنی.</div>
+<button id="saveMap" class="primary wide" disabled>ذخیره نقشه و تنظیمات</button><p id="mapStatus" class="status"></p>
+</section>
+<section id="reader" class="panel hidden">
+<div class="section-head"><div><h2>۲. نقشه‌خوان صوتی</h2><p>نمونه موتور خواندن و قرینه‌سازی ردیف</p></div><span class="pill green" id="readState">آماده</span></div>
+<div class="grid two"><label>شماره ردیف<input id="rowNo" type="number" min="1" value="1"></label><label>فاصله بین اعلام‌ها (ثانیه)<input id="interval" type="number" min="0.3" step="0.1" value="1.2"></label></div>
+<div class="color-editor"><h3>تعریف رنگ‌ها</h3><div id="colors"></div><button id="addColor" class="secondary">افزودن رنگ</button></div>
+<div class="grid two"><label>توالی نیمه اول (شماره رنگ‌ها با ویرگول)<input id="sequence" value="1,2,2,3" dir="ltr"></label><label>حالت خواندن<select id="readMode"><option value="mirror">قرینه نیمه دوم</option><option value="once">فقط نیمه اول</option></select></label></div>
+<div class="preview"><small>توالی خروجی ردیف</small><div id="sequencePreview" class="sequence"></div><strong id="currentColor">آماده شروع</strong></div>
+<div class="actions"><button id="start" class="primary">شروع</button><button id="pause" class="secondary">توقف</button><button id="prev" class="secondary">قبلی</button><button id="next" class="secondary">بعدی</button><button id="repeat" class="secondary">تکرار</button></div>
+<div class="voice-box"><h3>فرمان صوتی</h3><p>در مرورگرهای پشتیبان می‌توانی «بعدی»، «قبلی»، «تکرار» و «توقف» را بگویی. تشخیص گفتار ممکن است به اینترنت وابسته باشد.</p><div class="actions"><button id="listen" class="secondary">فعال‌سازی میکروفون</button><button id="stopListen" class="secondary">خاموش‌کردن میکروفون</button></div><label>فرمان دلخواه برای خانه بعدی<input id="nextWord" value="بعدی"></label></div>
+</section>
+<section id="settings" class="panel hidden"><h2>۳. تنظیمات و دسترسی</h2>
+<div class="notice">این نسخه آزمایشی حساب کاربری یا قفل کلید مدیر را پیاده‌سازی نمی‌کند. قفل واقعی کاربران و صدور کلید نیازمند سرویس اعتبارسنجی امن است.</div>
+<div class="setting"><span><b>ذخیره محلی</b><small>نقشه و تنظیمات در حافظه همین مرورگر ذخیره می‌شود.</small></span><span class="pill green">فعال</span></div>
+<div class="setting"><span><b>حالت آفلاین</b><small>پس از یک بار بارگذاری موفق و نصب Service Worker</small></span><span class="pill" id="offlineState">در انتظار</span></div>
+<button id="export" class="secondary wide">خروجی پشتیبان تنظیمات (JSON)</button><button id="clear" class="danger wide">پاک‌کردن اطلاعات این دستگاه</button>
+</section></main><footer>نقشه‌خوان قالی · نسخه آزمایشی محلی</footer><script src="app.js"></script>
+</body></html>
