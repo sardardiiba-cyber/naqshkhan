@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-let sourceImage=null,originalImageBlob=null,timer=null,index=0,recognition=null,activeRecorder=null,activeStream=null,activeAudioPlayer=null,playbackToken=0,spokenCount=1,commandQueue=Promise.resolve(),colors=[{name:"سیاه",code:"1",hex:"#222222"},{name:"آبی",code:"2",hex:"#2878bd"},{name:"سفید",code:"3",hex:"#f4f2e9"},{name:"قرمز",code:"4",hex:"#d62828"},{name:"سبز",code:"5",hex:"#26934a"},{name:"زرد",code:"6",hex:"#f2d335"},{name:"نارنجی",code:"7",hex:"#ed861f"},{name:"بنفش",code:"8",hex:"#7847a8"},{name:"صورتی",code:"9",hex:"#e78bb2"},{name:"قهوه‌ای",code:"10",hex:"#79513a"},{name:"خاکستری",code:"11",hex:"#929292"},{name:"فیروزه‌ای",code:"12",hex:"#36b8b0"}];
+let sourceImage=null,originalImageBlob=null,timer=null,index=0,recognition=null,activeRecorder=null,activeStream=null,activeAudioPlayer=null,activeAudioUrl=null,activeAudioResolve=null,activeSpeechResolve=null,playbackToken=0,spokenCount=1,commandQueue=Promise.resolve(),colors=[{name:"سیاه",code:"1",hex:"#222222"},{name:"آبی",code:"2",hex:"#2878bd"},{name:"سفید",code:"3",hex:"#f4f2e9"},{name:"قرمز",code:"4",hex:"#d62828"},{name:"سبز",code:"5",hex:"#26934a"},{name:"زرد",code:"6",hex:"#f2d335"},{name:"نارنجی",code:"7",hex:"#ed861f"},{name:"بنفش",code:"8",hex:"#7847a8"},{name:"صورتی",code:"9",hex:"#e78bb2"},{name:"قهوه‌ای",code:"10",hex:"#79513a"},{name:"خاکستری",code:"11",hex:"#929292"},{name:"فیروزه‌ای",code:"12",hex:"#36b8b0"}];
 const state={image:null,mapName:"",mapId:"map-"+Date.now().toString(36),rows:300,halfCols:100,sequence:"1,2,2,3",row:1,completedRows:[],gridCorners:[]};
 let gridImage=null,gridImageSource="",gridCorners=[],gridPickMode=false,gridRowOffsets=[],gridColOffsets=[],gridAnalysisStats=null;
 function notify(t){$("mapStatus").textContent=t}
@@ -377,26 +377,50 @@ function getSpeechChunk(){
  return {count,text,first:colorByCode(a[index])};
 }
 async function speakCurrent(){
- const a=fullSequence();if(!a.length)return;const chunk=getSpeechChunk();spokenCount=Math.max(1,chunk.count);
+ const token=playbackToken,a=fullSequence();if(!a.length)return;const chunk=getSpeechChunk();spokenCount=Math.max(1,chunk.count);
  showCurrent();$("currentColor").textContent="ردیف "+($("rowNo").value||1)+" · خانه‌های "+(index+1)+" تا "+(index+spokenCount)+" · "+chunk.text;persistReader();
  if(spokenCount===1){
-  try{const clip=await getColorAudio(chunk.first.code);if(clip){const player=new Audio(URL.createObjectURL(clip));activeAudioPlayer=player;$("voiceStatus").textContent="صدای اختصاصی رنگ "+chunk.first.name+" در حال پخش است.";await new Promise(resolve=>{const done=()=>{URL.revokeObjectURL(player.src);if(activeAudioPlayer===player)activeAudioPlayer=null;resolve()};player.onended=done;player.onerror=done;player.play().catch(done)});return}}catch(e){if(activeAudioPlayer){activeAudioPlayer=null}}
+  try{
+   const clip=await getColorAudio(chunk.first.code);
+   if(token!==playbackToken)return;
+   if(clip){
+    const url=URL.createObjectURL(clip),player=new Audio(url);activeAudioPlayer=player;activeAudioUrl=url;
+    $("voiceStatus").textContent="صدای اختصاصی رنگ "+chunk.first.name+" در حال پخش است.";
+    const played=await new Promise(resolve=>{
+     let settled=false;
+     const done=ok=>{if(settled)return;settled=true;player.onended=null;player.onerror=null;if(activeAudioPlayer===player){activeAudioPlayer=null;activeAudioUrl=null;activeAudioResolve=null}try{URL.revokeObjectURL(url)}catch(e){}resolve(ok)};
+     activeAudioResolve=()=>done(false);player.onended=()=>done(true);player.onerror=()=>done(false);player.play().catch(()=>done(false));
+    });
+    if(token!==playbackToken)return;
+    if(played)return;
+   }
+  }catch(e){if(token!==playbackToken)return}
  }
+ if(token!==playbackToken)return;
  if("speechSynthesis"in window){
   speechSynthesis.cancel();speechSynthesis.resume();
   const u=new SpeechSynthesisUtterance(chunk.text);u.lang="fa-IR";u.rate=+$("speechRate").value||1;
   const voices=speechSynthesis.getVoices(),chosen=voices.find(v=>v.name===$("voiceSelect").value);if(chosen)u.voice=chosen;
   u.onstart=()=>$("voiceStatus").textContent="در حال خواندن: "+chunk.text;
-  await new Promise(resolve=>{u.onend=resolve;u.onerror=()=>{$("voiceStatus").textContent="پخش صدا انجام نشد؛ صدای گوشی و پشتیبانی مرورگر را بررسی کن.";resolve()};speechSynthesis.speak(u)});
+  await new Promise(resolve=>{
+   let settled=false;const done=()=>{if(settled)return;settled=true;if(activeSpeechResolve===done)activeSpeechResolve=null;resolve()};
+   activeSpeechResolve=done;u.onend=done;u.onerror=()=>{$("voiceStatus").textContent="پخش صدا انجام نشد؛ صدای گوشی و پشتیبانی مرورگر را بررسی کن.";done()};
+   if(token!==playbackToken){done();return}speechSynthesis.speak(u);
+  });
  }else $("voiceStatus").textContent="این مرورگر قابلیت گفتار ندارد.";
 }
-function stop(){if(timer)clearTimeout(timer);timer=null;playbackToken++;if("speechSynthesis"in window)speechSynthesis.cancel();if(activeAudioPlayer){activeAudioPlayer.pause();activeAudioPlayer=null}showCurrent()}
-$("start").onclick=()=>{stop();const token=playbackToken,delay=Math.max(.3,+$("interval").value||1.2)*1000;const step=async()=>{if(token!==playbackToken)return;await speakCurrent();if(token!==playbackToken)return;timer=setTimeout(()=>{if(index+spokenCount<fullSequence().length){index+=spokenCount;showCurrent();step()}else if((+$("rowNo").value||1)<Math.max(1,+$("rows").value||state.rows||1)){markRowCompleted(+$("rowNo").value||1,true);$("rowNo").value=(+$("rowNo").value||1)+1;index=0;persistReader();showCurrent();step()}else{markRowCompleted(+$("rowNo").value||1,true);stop()}},delay)};timer=-1;step();showCurrent()};
-$("pause").onclick=stop;$("next").onclick=async()=>{stop();index=Math.min(fullSequence().length-1,index+spokenCount);await speakCurrent()};$("prev").onclick=async()=>{stop();index=Math.max(0,index-1);await speakCurrent()};$("repeat").onclick=speakCurrent;
+function stop(){
+ if(timer)clearTimeout(timer);timer=null;playbackToken++;
+ const finishAudio=activeAudioResolve;activeAudioResolve=null;
+ if(activeAudioPlayer){const player=activeAudioPlayer;activeAudioPlayer=null;try{player.pause();player.onended=null;player.onerror=null;player.removeAttribute("src");player.load()}catch(e){}}
+ if(activeAudioUrl){try{URL.revokeObjectURL(activeAudioUrl)}catch(e){}activeAudioUrl=null}
+ if(finishAudio)finishAudio();
+ const finishSpeech=activeSpeechResolve;activeSpeechResolve=null;
+ if("speechSynthesis"in window)speechSynthesis.cancel();
+ if(finishSpeech)finishSpeech();
+ showCurrent();
+}
 
-$("markRowDone").onclick=()=>markRowCompleted(+$("rowNo").value||1,!rowIsCompleted(+$("rowNo").value||1));
-$("prevRow").onclick=()=>{stop();$("rowNo").value=Math.max(1,(+$("rowNo").value||1)-1);index=0;persistReader();renderSequence()};
-$("nextRow").onclick=()=>{stop();$("rowNo").value=Math.min(Math.max(1,+$("rows").value||state.rows||300),(+$("rowNo").value||1)+1);index=0;persistReader();renderSequence()};
 function rgb(hex){let h=hex.replace("#","");return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]}
 function hexOf(r,g,b){return "#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("")}
 
