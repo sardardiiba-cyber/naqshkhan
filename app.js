@@ -499,7 +499,7 @@ function finishGridCalibratedRow(){
  $("sampleStatus").textContent="تشخیص شبکه‌ای ردیف "+row+" با استفاده از "+n+" مرکز خانه انجام شد. "+(mirror?"نیمه اول برای قرینه‌سازی ثبت شد. ":"")+" "+(uncertain.length?"خانه‌های مشکوک: "+uncertain.slice(0,30).join("، ")+(uncertain.length>30?" و "+(uncertain.length-30)+" مورد دیگر":"")+".":"فاصله رنگ‌های نمونه‌برداری‌شده مناسب بود؛ نتیجه را با تصویر مقایسه کن.")+" این روش از شبکه دستی/اصلاح‌شده استفاده می‌کند و تشخیص هوشمند رنگ نخ نیست.";
 }
 $("beginSampling").onclick=()=>{if(!state.image){$("sampleStatus").textContent="ابتدا عکس نقشه را در بخش نقشه ذخیره کن.";return}if(!colors.length){$("sampleStatus").textContent="ابتدا دست‌کم یک رنگ در بخش تعریف رنگ‌ها اضافه کن.";return}sampledCodes=[];sampleGeometry=[];sampleQuality=[];calibrationPoints=[];resampleTargetIndex=null;sampleFocusPoint=null;sampleImageReady=false;gridSamplingPending=gridCorners.length===4&&!!gridImage;renderSampleReview();$("sequence").value="";index=0;renderSequence();$("sampleStatus").textContent=gridSamplingPending?"در حال آماده‌سازی تصویر و تشخیص خانه‌ها با شبکه تنظیم‌شده…":"در حال آماده‌کردن تصویر…";drawSampleImage()};
-$("undoSample").onclick=()=>{if(sampledCodes.length){sampledCodes.pop();$("sequence").value=sampledCodes.join(",");renderSequence();$("sampleStatus").textContent="آخرین خانه از توالی حذف شد."}else $("sampleStatus").textContent="هنوز توالی‌ای برای حذف وجود ندارد."};
+$("undoSample").onclick=()=>{if(sampledCodes.length){sampledCodes.pop();sampleGeometry.pop();sampleQuality.pop();if(selectedCellIndex!==null&&selectedCellIndex>=sampledCodes.length)selectedCellIndex=sampledCodes.length?sampledCodes.length-1:null;index=Math.min(index,Math.max(0,sampledCodes.length-1));$("sequence").value=sampledCodes.join(",");renderSequence();renderCellEditor();renderSampleReview();drawSampleImage();$("sampleStatus").textContent="آخرین خانه از توالی و اطلاعات نمونه‌برداری آن حذف شد."}else $("sampleStatus").textContent="هنوز توالی‌ای برای حذف وجود ندارد."};
 $("clearSamples").onclick=()=>{sampledCodes=[];sampleGeometry=[];sampleQuality=[];calibrationPoints=[];resampleTargetIndex=null;sampleFocusPoint=null;$("sequence").value="";renderSampleReview();index=0;renderSequence();$("sampleStatus").textContent="توالی پاک شد."};
 
 function loadVoices(){if(!("speechSynthesis"in window)){$("voiceStatus").textContent="مرورگر این دستگاه قابلیت پخش گفتار را ندارد.";return}const list=speechSynthesis.getVoices(),sel=$("voiceSelect"),old=sel.value;sel.innerHTML='<option value="">انتخاب خودکار صدای دستگاه</option>';list.forEach(v=>{const o=document.createElement("option");o.value=v.name;o.textContent=v.name+" ("+v.lang+")";sel.append(o)});const fa=list.find(v=>/^fa([_-]|$)/i.test(v.lang));if(old&&list.some(v=>v.name===old))sel.value=old;else if(fa)sel.value=fa.name;$("voiceStatus").textContent=list.length?(fa?"صدای فارسی دستگاه آماده است.":"صدای فارسی پیدا نشد؛ صدای پیش‌فرض دستگاه امتحان می‌شود."):"فهرست صداها هنوز بارگذاری نشده؛ دوباره آزمایش کن."}
@@ -523,7 +523,7 @@ function speakTest(){
 }
 $("testVoice").onclick=async()=>{let code=colors[0]?.code;if(code){try{let clip=await getColorAudio(code);if(clip){let a=new Audio(URL.createObjectURL(clip));a.onended=()=>URL.revokeObjectURL(a.src);await a.play();$("voiceStatus").textContent="صدای اختصاصی رنگ "+colors[0].name+" پخش شد.";return}}catch(e){}}speakTest()};
 $("groupMode").onchange=()=>{index=0;renderSequence();persistReader()};$("groupSize").onchange=()=>{index=0;renderSequence();persistReader()};$("sequence").oninput=()=>{index=0;renderSequence()};$("readMode").onchange=()=>{index=0;renderSequence()};$("rowNo").onchange=()=>{state.row=+$("rowNo").value;persistReader();showCurrent()};$("direction").onchange=()=>{state.direction=$("direction").value;persistReader();updateReaderMap()};renderSequence();
-let listening=false,recognitionStarting=false,recognitionRestartTimer=null,voiceCommandBusy=false;
+let listening=false,recognitionStarting=false,recognitionRestartTimer=null,voiceCommandBusy=false,lastVoiceCommandText="",lastVoiceCommandAt=0,recognitionRetryDelay=900;
 function normalizeVoiceText(value){
  return String(value||"").toLowerCase()
   .replace(/[ي]/g,"ی").replace(/[ك]/g,"ک").replace(/[ۀة]/g,"ه")
@@ -585,7 +585,7 @@ function startRecognition(){
  if(!listening||recognitionStarting)return;
  try{
   const rec=new SR();recognition=rec;rec.lang="fa-IR";rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=5;
-  rec.onstart=()=>{if(rec!==recognition)return;recognitionStarting=true;$("listen").textContent="میکروفون فعال است · خاموش‌کردن";$("commandStatus").textContent="گوش می‌دهم؛ فرمان را کوتاه و واضح بگو."};
+  rec.onstart=()=>{if(rec!==recognition)return;recognitionStarting=true;recognitionRetryDelay=900;$("listen").textContent="میکروفون فعال است · خاموش‌کردن";$("commandStatus").textContent="گوش می‌دهم؛ فرمان را کوتاه و واضح بگو."};
   rec.onresult=e=>{
    for(let i=e.resultIndex;i<e.results.length;i++){
     const result=e.results[i];if(!result.isFinal)continue;
