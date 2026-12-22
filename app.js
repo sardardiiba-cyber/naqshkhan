@@ -3,6 +3,7 @@ let sourceImage=null,originalImageBlob=null,timer=null,index=0,recognition=null,
 const state={image:null,mapName:"",mapId:"map-"+Date.now().toString(36),rows:300,halfCols:100,sequence:"1,2,2,3",row:1,completedRows:[],gridCorners:[]};
 let mapSaveQueue=Promise.resolve(),mapOpenToken=0;
 let gridImage=null,gridImageSource="",gridCorners=[],gridPickMode=false,gridRowOffsets=[],gridColOffsets=[],gridAnalysisStats=null;
+function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
 function notify(t){$("mapStatus").textContent=t}
 function updateNet(){let online=navigator.onLine;$("net").textContent=online?"اتصال اینترنت برقرار":"بدون اتصال · حالت محلی";$("net").className="pill "+(online?"green":"")}
 window.addEventListener("online",updateNet);window.addEventListener("offline",updateNet);updateNet();
@@ -21,7 +22,7 @@ function renderColors(){
  $("colors").innerHTML="";
  colors.forEach((c,i)=>{
   let d=document.createElement("div");d.className="color-row color-row-audio";
-  d.innerHTML='<input type="color" aria-label="نمونه رنگ"><input aria-label="نام رنگ"><input aria-label="شماره رنگ"><button type="button" class="remove-color">×</button><div class="audio-tools"><button type="button" class="secondary record-color">● ضبط عبارت</button><button type="button" class="secondary stop-color" disabled>■ پایان ضبط</button><button type="button" class="secondary play-color">▶ پخش</button><button type="button" class="secondary upload-color">بارگذاری فایل</button><button type="button" class="secondary delete-audio">حذف صدا</button><input type="file" accept="audio/*" class="audio-file" hidden></div><small class="audio-state">عبارت پیشنهادی: '+c.name+'، شماره '+c.code+'</small>';
+  d.innerHTML='<input type="color" aria-label="نمونه رنگ"><input aria-label="نام رنگ"><input aria-label="شماره رنگ"><button type="button" class="remove-color">×</button><div class="audio-tools"><button type="button" class="secondary record-color">● ضبط عبارت</button><button type="button" class="secondary stop-color" disabled>■ پایان ضبط</button><button type="button" class="secondary play-color">▶ پخش</button><button type="button" class="secondary upload-color">بارگذاری فایل</button><button type="button" class="secondary delete-audio">حذف صدا</button><input type="file" accept="audio/*" class="audio-file" hidden></div><small class="audio-state">عبارت پیشنهادی: '+escapeHtml(c.name)+'، شماره '+escapeHtml(c.code)+'</small>';
   let ins=d.querySelectorAll('input');ins[0].value=c.hex;ins[1].value=c.name;ins[2].value=c.code;
   ins[0].oninput=()=>{c.hex=ins[0].value;renderSequence()};
   ins[1].onchange=()=>{c.name=ins[1].value;d.querySelector(".audio-state").textContent="عبارت پیشنهادی: "+c.name+"، شماره "+c.code};
