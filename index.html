@@ -9,10 +9,13 @@
 <body>
 <header><div class="brand"><div class="mark">ن</div><div><b>نقشه‌خوان قالی</b><small>دستیار هوشمند بافنده</small></div></div><span id="net" class="pill">در حال بررسی اتصال…</span></header>
 <main>
-<section class="hero"><div><p class="eyebrow">نسخه آزمایشی · مرحله اول</p><h1>نقشه را بسپار،<br>با خیال راحت بباف.</h1><p>ورود نقشه، تنظیم ردیف و رنگ، قرینه‌خوانی و راهنمای صوتی؛ با ذخیره‌سازی روی همین دستگاه.</p></div><div class="hero-icon">▦</div></section>
+<section class="hero"><div><p class="eyebrow">نسخه حرفه‌ای آزمایشی</p><h1>نقشه را بسپار،<br>با خیال راحت بباف.</h1><p>ورود نقشه، تنظیم ردیف و رنگ، قرینه‌خوانی و راهنمای صوتی؛ با ذخیره‌سازی روی همین دستگاه.</p></div><div class="hero-icon">▦</div></section>
 <nav class="tabs"><button class="tab active" data-tab="map">نقشه</button><button class="tab" data-tab="reader">خواندن</button><button class="tab" data-tab="settings">تنظیمات</button></nav>
 <section id="map" class="panel">
-<div class="section-head"><div><h2>۱. افزودن نقشه</h2><p>عکس را انتخاب کن؛ اصل تصویر روی دستگاه می‌ماند.</p></div><label class="primary file-btn">انتخاب عکس<input id="file" type="file" accept="image/*" capture="environment"></label></div>
+<div class="section-head"><div><h2>۱. افزودن نقشه</h2><p>عکس را انتخاب کن؛ اصل تصویر روی دستگاه می‌ماند.</p></div><div class="photo-actions">
+<label class="primary file-btn gallery-btn"><span>▧ انتخاب از گالری</span><input id="file" type="file" accept="image/*"></label>
+<label class="secondary file-btn camera-btn"><span>◎ گرفتن عکس</span><input id="cameraFile" type="file" accept="image/*" capture="environment"></label>
+</div></div>
 <div id="empty" class="empty"><div class="empty-icon">▧</div><b>هنوز نقشه‌ای وارد نشده</b><span>برای شروع، عکس نقشه قالی را انتخاب کن.</span></div>
 <div id="imageArea" class="image-area hidden"><canvas id="canvas"></canvas><div class="hint">برای نسخه آزمایشی، محدوده را با مقادیر برش تنظیم کن.</div></div>
 <div class="controls"><label>برش از چپ <input id="cropX" type="range" min="0" max="30" value="0"></label><label>برش از بالا <input id="cropY" type="range" min="0" max="30" value="0"></label><label>برش از راست <input id="cropR" type="range" min="70" max="100" value="100"></label><label>برش از پایین <input id="cropB" type="range" min="70" max="100" value="100"></label></div>
