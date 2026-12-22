@@ -1,12 +1,12 @@
 const $=id=>document.getElementById(id);
 let sourceImage=null,originalImageBlob=null,timer=null,index=0,recognition=null,activeRecorder=null,activeStream=null,activeAudioPlayer=null,activeAudioUrl=null,activeAudioResolve=null,activeSpeechResolve=null,playbackToken=0,spokenCount=1,commandQueue=Promise.resolve(),colors=[{name:"سیاه",code:"1",hex:"#222222"},{name:"آبی",code:"2",hex:"#2878bd"},{name:"سفید",code:"3",hex:"#f4f2e9"},{name:"قرمز",code:"4",hex:"#d62828"},{name:"سبز",code:"5",hex:"#26934a"},{name:"زرد",code:"6",hex:"#f2d335"},{name:"نارنجی",code:"7",hex:"#ed861f"},{name:"بنفش",code:"8",hex:"#7847a8"},{name:"صورتی",code:"9",hex:"#e78bb2"},{name:"قهوه‌ای",code:"10",hex:"#79513a"},{name:"خاکستری",code:"11",hex:"#929292"},{name:"فیروزه‌ای",code:"12",hex:"#36b8b0"}];
 const state={image:null,mapName:"",mapId:"map-"+Date.now().toString(36),rows:300,halfCols:100,sequence:"1,2,2,3",row:1,completedRows:[],gridCorners:[]};
-let mapSaveQueue=Promise.resolve(),mapOpenToken=0,imageLoadToken=0;
+let mapSaveQueue=Promise.resolve(),mapOpenToken=0,imageLoadToken=0,mapPersistTimer=null;
 let gridImage=null,gridImageSource="",gridCorners=[],gridPickMode=false,gridRowOffsets=[],gridColOffsets=[],gridAnalysisStats=null;
 function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
 function notify(t){$("mapStatus").textContent=t}
 function updateNet(){let online=navigator.onLine;$("net").textContent=online?"اتصال اینترنت برقرار":"بدون اتصال · حالت محلی";$("net").className="pill "+(online?"green":"")}
-window.addEventListener("online",updateNet);window.addEventListener("offline",updateNet);updateNet();
+window.addEventListener("online",updateNet);window.addEventListener("offline",updateNet);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushMapPersistence().catch(()=>{})});window.addEventListener("pagehide",()=>{flushMapPersistence().catch(()=>{})});updateNet();
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));["map","reader","settings"].forEach(id=>$(id).classList.toggle("hidden",id!==b.dataset.tab));if(b.dataset.tab==="reader")renderSequence()});
 const audioDB=(function(){return new Promise((resolve,reject)=>{const req=indexedDB.open("naqshkhan-audio-v1",3);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("clips"))req.result.createObjectStore("clips",{keyPath:"code"});if(!req.result.objectStoreNames.contains("images"))req.result.createObjectStore("images",{keyPath:"id"});if(!req.result.objectStoreNames.contains("maps"))req.result.createObjectStore("maps",{keyPath:"mapId"})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})})();
 async function saveOriginalImage(blob,mapId=state.mapId){const id="original:"+mapId;const db=await audioDB;return new Promise((resolve,reject)=>{const tx=db.transaction("images","readwrite");tx.objectStore("images").put({id,blob,updated:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
@@ -132,7 +132,7 @@ function imagePointFromCanvas(canvas,img,e){
 }
 $("canvas").addEventListener("click",e=>{if(!cornerMode||warpCorners.length>=4)return;cornerFineTarget="warp";warpCorners.push(imagePointFromCanvas($("canvas"),sourceImage,e));drawImage();$("rectifyStatus").textContent="ذره‌بین را بررسی کن، با جهت‌ها نقطه را دقیق جابه‌جا کن و تأیید را بزن."});
 ["cropX","cropY","cropR","cropB"].forEach(id=>$(id).oninput=drawImage);
-$("saveMap").onclick=()=>{let c=$("canvas"),x=+$("cropX").value/100*c.width,y=+$("cropY").value/100*c.height,r=+$("cropR").value/100*c.width,b=+$("cropB").value/100*c.height,out=document.createElement("canvas");out.width=Math.max(1,r-x);out.height=Math.max(1,b-y);out.getContext("2d").drawImage(sourceImage,x,y,out.width,out.height,0,0,out.width,out.height);state.image=out.toDataURL("image/jpeg",.92);state.originalImageAvailable=!!originalImageBlob;state.mapName=state.mapName||$("mapName").value.trim()||"نقشه بدون نام";state.rows=+$("rows").value;state.halfCols=+$("halfCols").value;try{localStorage.setItem("naqshkhan-state",JSON.stringify(state))}catch(e){notify("نقشه در پایگاه اصلی ذخیره می‌شود؛ حافظه سریع مرورگر برای نگهداری تصویر کافی نیست.")}saveMapRecord().then(()=>{initGridTool();notify("نقشه «"+state.mapName+"» ذخیره شد و در فهرست نقشه‌ها قرار گرفت.");refreshMapList()}).catch(()=>notify("ذخیره نقشه در پایگاه محلی انجام نشد؛ فضای دستگاه را بررسی کن."))};
+$("saveMap").onclick=async()=>{if(!sourceImage||!$("canvas").width){notify("ابتدا تصویر نقشه را آماده کن.");return}await flushMapPersistence();let c=$("canvas"),x=+$("cropX").value/100*c.width,y=+$("cropY").value/100*c.height,r=+$("cropR").value/100*c.width,b=+$("cropB").value/100*c.height,out=document.createElement("canvas");out.width=Math.max(1,r-x);out.height=Math.max(1,b-y);out.getContext("2d").drawImage(sourceImage,x,y,out.width,out.height,0,0,out.width,out.height);state.image=out.toDataURL("image/jpeg",.92);state.originalImageAvailable=!!originalImageBlob;state.mapName=state.mapName||$("mapName").value.trim()||"نقشه بدون نام";state.rows=+$("rows").value;state.halfCols=+$("halfCols").value;try{localStorage.setItem("naqshkhan-state",JSON.stringify(state))}catch(e){notify("نقشه در پایگاه اصلی ذخیره می‌شود؛ حافظه سریع مرورگر برای نگهداری تصویر کافی نیست.")}saveMapRecord().then(()=>{initGridTool();notify("نقشه «"+state.mapName+"» ذخیره شد و در فهرست نقشه‌ها قرار گرفت.");refreshMapList()}).catch(()=>notify("ذخیره نقشه در پایگاه محلی انجام نشد؛ فضای دستگاه را بررسی کن."))};
 
 
 function updateGridAnalysisUi(){
@@ -288,7 +288,30 @@ $("readMode").addEventListener("change",()=>{if(gridCorners.length===4){gridColO
 function firstHalf(){return $("sequence").value.split(",").map(x=>x.trim()).filter(Boolean)}
 function fullSequence(){let a=firstHalf();return $("readMode").value==="mirror"?a.concat([...a].reverse().slice(a.length%2?1:0)):a}
 function colorByCode(code){return colors.find(c=>c.code===code)||{name:"رنگ تعریف‌نشده "+code,hex:"#999999"}}
-function persistReader(){try{const totalRows=Math.max(1,+$("rows").value||state.rows||1);state.row=Math.max(1,Math.min(totalRows,+$("rowNo").value||1));$("rowNo").value=state.row;state.sequence=$("sequence").value;state.readMode=$("readMode").value;state.colors=colors.map(c=>({...c}));state.index=Math.max(0,Math.min(Math.max(0,fullSequence().length-1),index));index=state.index;state.groupMode=$("groupMode")?.value||"off";state.groupSize=+$("groupSize")?.value||4;state.completedRows=[...new Set((state.completedRows||[]).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=totalRows))].sort((a,b)=>a-b);localStorage.setItem("naqshkhan-state",JSON.stringify(state));if(state.image)saveMapRecord().catch(()=>notify("موقعیت خواندن در این دستگاه تغییر کرد، اما ذخیره پایدار نقشه انجام نشد؛ فضای ذخیره‌سازی را بررسی کن."))}catch(e){notify("ذخیره موقعیت خواندن انجام نشد؛ فضای ذخیره‌سازی دستگاه را بررسی کن.")}}
+function persistReader(){
+ try{
+  const totalRows=Math.max(1,+$("rows").value||state.rows||1);
+  state.row=Math.max(1,Math.min(totalRows,+$("rowNo").value||1));$("rowNo").value=state.row;
+  state.sequence=$("sequence").value;state.readMode=$("readMode").value;
+  state.colors=colors.map(c=>({...c}));
+  state.index=Math.max(0,Math.min(Math.max(0,fullSequence().length-1),index));index=state.index;
+  state.groupMode=$("groupMode")?.value||"off";state.groupSize=+$("groupSize")?.value||4;
+  state.completedRows=[...new Set((state.completedRows||[]).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=totalRows))].sort((a,b)=>a-b);
+  if(mapPersistTimer)clearTimeout(mapPersistTimer);
+  mapPersistTimer=setTimeout(()=>{
+   mapPersistTimer=null;
+   try{localStorage.setItem("naqshkhan-state",JSON.stringify(state))}catch(e){notify("ذخیره سریع وضعیت ممکن نشد؛ فضای مرورگر محدود است.")}
+   if(state.image)saveMapRecord().catch(()=>notify("ذخیره موقعیت خواندن در پایگاه نقشه انجام نشد؛ فضای دستگاه را بررسی کن."));
+  },1100);
+ }catch(e){notify("ذخیره موقعیت خواندن انجام نشد؛ فضای ذخیره‌سازی دستگاه را بررسی کن.")}
+}
+async function flushMapPersistence(){
+ if(mapPersistTimer){clearTimeout(mapPersistTimer);mapPersistTimer=null;
+  try{localStorage.setItem("naqshkhan-state",JSON.stringify(state))}catch(e){notify("ذخیره سریع وضعیت در مرورگر ممکن نشد؛ نسخه پایگاه نقشه در حال ذخیره است.")}
+  if(state.image)await saveMapRecord();
+ }
+ await mapSaveQueue.catch(()=>{});
+}
 function renderSequence(){let a=fullSequence();$("sequencePreview").innerHTML="";a.forEach((code,i)=>{let c=colorByCode(code),d=document.createElement("button");d.type="button";d.className="cell"+(i===index?" active-cell":"");d.style.background=c.hex;d.dataset.cellIndex=String(i);d.title="خانه "+(i+1)+": "+c.name+"؛ برای اصلاح لمس کن";d.setAttribute("aria-label","خانه "+(i+1)+"، "+c.name+"، شماره "+c.code+"؛ ویرایش");$("sequencePreview").append(d)});if(index>=a.length)index=Math.max(0,a.length-1);showCurrent();persistReader()}
 let selectedCellIndex=null,sequenceUndoStack=[];
 function renderCellEditor(){
@@ -359,6 +382,7 @@ function showCurrent(){
  let active=$("sequencePreview").children[index];
  if(active)active.scrollIntoView({block:"nearest",inline:"center",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
  updateReaderMap();
+ persistReader();
 }
 function countWord(n){const words={1:"یک",2:"دو",3:"سه",4:"چهار",5:"پنج",6:"شش",7:"هفت",8:"هشت",9:"نه",10:"ده"};return words[n]||String(n)}
 function getSpeechChunk(){
@@ -656,7 +680,7 @@ function dataURLToBlob(url){const [head,data]=url.split(",");const mime=(head.ma
 async function readStore(name){const db=await audioDB;return new Promise((resolve,reject)=>{const r=db.transaction(name).objectStore(name).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error)})}
 async function writeStore(name,items){const db=await audioDB;return new Promise((resolve,reject)=>{const tx=db.transaction(name,"readwrite"),store=tx.objectStore(name);items.forEach(item=>store.put(item));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
 async function readBackupStores(){const db=await audioDB;return new Promise((resolve,reject)=>{const tx=db.transaction(["maps","images","clips"],"readonly"),result={maps:[],images:[],clips:[]};for(const name of Object.keys(result)){const req=tx.objectStore(name).getAll();req.onsuccess=()=>{result[name]=req.result||[]};req.onerror=()=>{try{tx.abort()}catch(e){}reject(req.error)}}tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error||Error("خواندن اطلاعات پشتیبان ناموفق بود"));tx.onabort=()=>reject(tx.error||Error("خواندن پشتیبان لغو شد"))})}
-async function makeBackup(){await mapSaveQueue.catch(()=>{});const {maps,images,clips}=await readBackupStores();const imageData=[];for(const item of images)if(item.blob)imageData.push({id:item.id,updated:item.updated||0,data:await blobToDataURL(item.blob)});const clipData=[];for(const item of clips){if(item.blob)clipData.push({code:item.code,mapId:item.mapId||null,colorCode:item.colorCode===undefined?null:String(item.colorCode),updated:item.updated||0,data:await blobToDataURL(item.blob)});else if(item.disabled)clipData.push({code:item.code,mapId:item.mapId||null,colorCode:item.colorCode===undefined?null:String(item.colorCode),updated:item.updated||0,deleted:true})}return {format:"naqshkhan-backup",version:2,created:new Date().toISOString(),currentState:JSON.parse(localStorage.getItem("naqshkhan-state")||"null"),maps,images:imageData,clips:clipData}}
+async function makeBackup(){await flushMapPersistence();const {maps,images,clips}=await readBackupStores();const imageData=[];for(const item of images)if(item.blob)imageData.push({id:item.id,updated:item.updated||0,data:await blobToDataURL(item.blob)});const clipData=[];for(const item of clips){if(item.blob)clipData.push({code:item.code,mapId:item.mapId||null,colorCode:item.colorCode===undefined?null:String(item.colorCode),updated:item.updated||0,data:await blobToDataURL(item.blob)});else if(item.disabled)clipData.push({code:item.code,mapId:item.mapId||null,colorCode:item.colorCode===undefined?null:String(item.colorCode),updated:item.updated||0,deleted:true})}return {format:"naqshkhan-backup",version:2,created:new Date().toISOString(),currentState:JSON.parse(localStorage.getItem("naqshkhan-state")||"null"),maps,images:imageData,clips:clipData}}
 $("export").onclick=async()=>{if(activeRecorder){notify("ابتدا ضبط فعال را متوقف کن و منتظر پیام ذخیره صدا بمان؛ سپس پشتیبان بگیر.");return}const btn=$("export");btn.disabled=true;btn.textContent="در حال آماده‌سازی پشتیبان…";try{const data=await makeBackup(),blob=new Blob([JSON.stringify(data)],{type:"application/json"}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="naqshkhan-full-backup.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1500);notify("پشتیبان کامل آماده شد؛ فایل شامل نقشه‌ها، تصویرهای اصلی و صداهای رنگ است.")}catch(e){notify("ساخت پشتیبان کامل انجام نشد: "+e.message)}finally{btn.disabled=false;btn.textContent="دریافت پشتیبان کامل همه نقشه‌ها و صداها"}};
 $("importBackup").onclick=()=>$("backupFile").click();
 async function restoreBackupAtomically(maps,images,clips){
@@ -698,7 +722,7 @@ $("backupFile").onchange=async e=>{
 };
 
 async function clearAllLocalData(){const db=await audioDB;return new Promise((resolve,reject)=>{const tx=db.transaction(["maps","images","clips"],"readwrite");["maps","images","clips"].forEach(name=>tx.objectStore(name).clear());tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("پاک‌سازی پایگاه داده انجام نشد"));tx.onabort=()=>reject(tx.error||Error("پاک‌سازی لغو شد"))})}
-$("clear").onclick=async()=>{if(!confirm("تمام نقشه‌ها، تصویرهای اصلی، صداهای اختصاصی و تنظیمات این مرورگر برای همیشه پاک شوند؟ این کار بازگشت‌پذیر نیست؛ قبل از آن پشتیبان بگیر."))return;if(activeRecorder){notify("ابتدا ضبط فعال را متوقف کن و منتظر پیام ذخیره صدا بمان؛ سپس پاک‌سازی کن.");return}const btn=$("clear");btn.disabled=true;try{stop();await mapSaveQueue.catch(()=>{});await clearAllLocalData();localStorage.removeItem("naqshkhan-state");location.reload()}catch(e){btn.disabled=false;notify("پاک‌سازی کامل نشد: "+e.message)}};
+$("clear").onclick=async()=>{if(!confirm("تمام نقشه‌ها، تصویرهای اصلی، صداهای اختصاصی و تنظیمات این مرورگر برای همیشه پاک شوند؟ این کار بازگشت‌پذیر نیست؛ قبل از آن پشتیبان بگیر."))return;if(activeRecorder){notify("ابتدا ضبط فعال را متوقف کن و منتظر پیام ذخیره صدا بمان؛ سپس پاک‌سازی کن.");return}const btn=$("clear");btn.disabled=true;try{stop();await flushMapPersistence();await clearAllLocalData();localStorage.removeItem("naqshkhan-state");location.reload()}catch(e){btn.disabled=false;notify("پاک‌سازی کامل نشد: "+e.message)}};
 
 async function saveMapRecord(){
  const record={...state,colors:colors.map(c=>({...c})),completedRows:[...(state.completedRows||[])],gridCorners:(state.gridCorners||[]).map(p=>({...p})),gridRowOffsets:[...(state.gridRowOffsets||[])],gridColOffsets:[...(state.gridColOffsets||[])],sequence:$("sequence").value,readMode:$("readMode").value,direction:$("direction").value,row:+$("rowNo").value||1,updated:Date.now()};
@@ -720,7 +744,7 @@ async function refreshMapList(){const db=await audioDB;const records=await new P
 async function openSavedMap(id){
  if(!id)return;
  const token=++mapOpenToken;++imageLoadToken;
- await mapSaveQueue.catch(()=>{});
+ await flushMapPersistence();
  const db=await audioDB;
  const m=await new Promise((resolve,reject)=>{const r=db.transaction("maps").objectStore("maps").get(id);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
  if(token!==mapOpenToken||!m)return;
@@ -767,7 +791,7 @@ async function openSavedMap(id){
  try{localStorage.setItem("naqshkhan-state",JSON.stringify(state))}catch(e){notify("نقشه باز شد؛ اما ذخیره سریع وضعیت در مرورگر به‌دلیل کمبود فضا ممکن نشد.")}
  notify("نقشه «"+(state.mapName||"بدون نام")+"» باز شد.");
 }
-$("newMap").onclick=()=>{++mapOpenToken;++imageLoadToken;stop();state.mapId="map-"+Date.now().toString(36);state.mapName="";state.image=null;state.row=1;state.sequence="";state.index=0;state.completedRows=[];state.gridCorners=[];gridCorners=[];gridImage=null;gridImageSource="";gridPickMode=false;$("gridTool").classList.add("hidden");originalImageBlob=null;sourceImage=null;index=0;$("mapName").value="";$("sequence").value="";$("rowNo").value=1;$("empty").classList.remove("hidden");$("imageArea").classList.add("hidden");$("saveMap").disabled=true;renderSequence();refreshMapList();notify("نقشه جدید آماده است؛ تصویر را وارد کن.")};
+$("newMap").onclick=async()=>{await flushMapPersistence();++mapOpenToken;++imageLoadToken;stop();state.mapId="map-"+Date.now().toString(36);state.mapName="";state.image=null;state.row=1;state.sequence="";state.index=0;state.completedRows=[];state.gridCorners=[];gridCorners=[];gridImage=null;gridImageSource="";gridPickMode=false;$("gridTool").classList.add("hidden");originalImageBlob=null;sourceImage=null;index=0;$("mapName").value="";$("sequence").value="";$("rowNo").value=1;$("empty").classList.remove("hidden");$("imageArea").classList.add("hidden");$("saveMap").disabled=true;renderSequence();refreshMapList();notify("نقشه جدید آماده است؛ تصویر را وارد کن.")};
 $("mapLibrary").onchange=e=>openSavedMap(e.target.value).catch(()=>notify("بازکردن نقشه ذخیره‌شده ممکن نشد."));
 
 try{let saved=JSON.parse(localStorage.getItem("naqshkhan-state")||"null");if(saved){Object.assign(state,saved);if(!saved.mapId)state.mapId="map-legacy";if(saved.colors){colors=saved.colors;renderColors()}if(saved.sequence)$("sequence").value=saved.sequence;if(saved.readMode)$("readMode").value=saved.readMode;if(saved.direction)$("direction").value=saved.direction;if(saved.index!==undefined)index=saved.index;if(Array.isArray(saved.completedRows))state.completedRows=saved.completedRows;if(saved.groupMode&&$("groupMode"))$("groupMode").value=saved.groupMode;if(saved.groupSize&&$("groupSize"))$("groupSize").value=saved.groupSize;if(saved.groupMode&&$("groupMode"))$("groupMode").value=saved.groupMode;if(saved.groupSize&&$("groupSize"))$("groupSize").value=saved.groupSize;$("rows").value=state.rows;$("halfCols").value=state.halfCols;$("rowNo").value=state.row||1;if(state.image){sourceImage=new Image();sourceImage.onload=async()=>{$("empty").classList.add("hidden");$("imageArea").classList.remove("hidden");$("saveMap").disabled=false;let c=$("canvas");c.width=sourceImage.naturalWidth;c.height=sourceImage.naturalHeight;c.getContext("2d").drawImage(sourceImage,0,0);updateReaderMap();try{originalImageBlob=await getOriginalImage()}catch(e){originalImageBlob=null}updateImageComparison();gridCorners=Array.isArray(state.gridCorners)?state.gridCorners.map(p=>({x:p.x,y:p.y})):[];gridRowOffsets=Array.isArray(state.gridRowOffsets)?[...state.gridRowOffsets]:[];gridColOffsets=Array.isArray(state.gridColOffsets)?[...state.gridColOffsets]:[];updateGridAnalysisUi();initGridTool()};sourceImage.src=state.image};$("mapName").value=state.mapName||"";notify("اطلاعات ذخیره‌شده بازیابی شد.")}}catch(e){} refreshMapList().catch(()=>{});
