@@ -54,11 +54,19 @@ function showCurrent(){let a=fullSequence(),c=colorByCode(a[index]||"");$("curre
 function countWord(n){const words={1:"یک",2:"دو",3:"سه",4:"چهار",5:"پنج",6:"شش",7:"هفت",8:"هشت",9:"نه",10:"ده"};return words[n]||String(n)}
 function getSpeechChunk(){
  const a=fullSequence();if(!a.length)return {count:0,text:""};
- const limit=$( "groupMode").value==="repeat"?Math.max(2,Math.min(10,+$("groupSize").value||4)):1;
- const part=a.slice(index,Math.min(a.length,index+limit)),groups=[];
- part.forEach(code=>{const last=groups[groups.length-1];if(last&&last.code===code)last.count++;else groups.push({code,count:1})});
+ const limit=$("groupMode").value==="repeat"?Math.max(2,Math.min(10,+$("groupSize").value||4)):1;
+ const groups=[];let used=0,pos=index;
+ while(pos<a.length){
+  const code=a[pos];let run=1;
+  while(pos+run<a.length&&a[pos+run]===code)run++;
+  // Never split a consecutive run of the same color, even when it exceeds the selected group size.
+  if(groups.length&&used+run>limit)break;
+  groups.push({code,count:run});used+=run;pos+=run;
+  if($("groupMode").value!=="repeat"||used>=limit)break;
+ }
+ const count=pos-index;
  const text=groups.map(g=>{const name=colorByCode(g.code).name;return g.count===1?"یک "+name:countWord(g.count)+" تا "+name}).join(" و ");
- return {count:part.length,text,first:colorByCode(part[0])};
+ return {count,text,first:colorByCode(a[index])};
 }
 async function speakCurrent(){
  const a=fullSequence();if(!a.length)return;const chunk=getSpeechChunk();spokenCount=Math.max(1,chunk.count);
