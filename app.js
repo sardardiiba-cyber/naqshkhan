@@ -685,7 +685,7 @@ function speakTest(){
 }
 $("testVoice").onclick=async()=>{let code=colors[0]?.code,mapId=state.mapId,colorName=colors[0]?.name;if(code){try{let clip=await getColorAudio(code,mapId);if(clip){const url=URL.createObjectURL(clip),a=new Audio(url),release=()=>{URL.revokeObjectURL(url);a.onended=null;a.onerror=null};a.onended=release;a.onerror=release;try{await a.play()}catch(err){release();throw err}$("voiceStatus").textContent="صدای اختصاصی رنگ "+colorName+" پخش شد.";return}}catch(e){}}speakTest()};
 $("groupMode").onchange=()=>{index=0;renderSequence()};$("groupSize").onchange=()=>{index=0;renderSequence()};$("sequence").oninput=()=>{index=0;renderSequence()};$("readMode").onchange=()=>{index=0;renderSequence()};$("rowNo").onchange=()=>{const total=Math.max(1,+$("rows").value||state.rows||1);$("rowNo").value=Math.max(1,Math.min(total,+$("rowNo").value||1));state.row=+$("rowNo").value;showCurrent()};$("direction").onchange=()=>{state.direction=$("direction").value;persistReader();updateReaderMap()};renderSequence();
-let listening=false,recognitionStarting=false,recognitionRestartTimer=null,voiceCommandBusy=false,recognitionSession=0,lastVoiceCommandText="",lastVoiceCommandAt=0,recognitionRetryDelay=900;
+let listening=false,recognitionStarting=false,recognitionRestartTimer=null,voiceCommandBusy=false,recognitionSession=0,voiceCommandEpoch=0,lastVoiceCommandText="",lastVoiceCommandAt=0,recognitionRetryDelay=900;
 function normalizeVoiceText(value){
  return String(value||"").toLowerCase()
   .replace(/[ي]/g,"ی").replace(/[ك]/g,"ک").replace(/[ۀة]/g,"ه")
@@ -723,7 +723,7 @@ async function executeVoiceCommand(type){
 async function command(phrase,session){
  const hits=commandMatches(phrase);
  if(!hits.length){$("commandStatus").textContent="عبارت شنیده‌شده: «"+phrase+"»؛ فرمان شناخته‌شده‌ای پیدا نشد.";return}
- voiceCommandBusy=true;
+ voiceCommandBusy=true;voiceCommandEpoch++;
  if(recognition&&recognitionStarting){try{recognition.stop()}catch(e){}}
  const labels={next:"خانه بعدی",prev:"خانه قبلی",repeat:"تکرار خانه",pause:"توقف خواندن",resume:"ادامه خواندن",nextRow:"ردیف بعدی",prevRow:"ردیف قبلی"};
  try{
@@ -735,7 +735,7 @@ async function command(phrase,session){
  }
 }
 function stopRecognition(message){
- listening=false;recognitionStarting=false;recognitionSession++;lastVoiceCommandText="";lastVoiceCommandAt=0;
+ listening=false;recognitionStarting=false;recognitionSession++;voiceCommandEpoch++;lastVoiceCommandText="";lastVoiceCommandAt=0;
  if(recognitionRestartTimer){clearTimeout(recognitionRestartTimer);recognitionRestartTimer=null}
  if(recognition){const old=recognition;recognition=null;try{old.onend=null;old.stop()}catch(e){}}
  $("listen").textContent="فعال‌سازی میکروفون";
@@ -754,7 +754,7 @@ function startRecognition(){
     const result=e.results[i];if(!result.isFinal)continue;
     let best="",bestScore=-1;
     for(let j=0;j<result.length;j++){const phrase=result[j].transcript||"",hits=commandMatches(phrase),score=hits.length?hits[0].score:0;if(score>bestScore){best=phrase;bestScore=score}}
-    if(best.trim()){const normalized=normalizeVoiceText(best),now=Date.now();if(normalized&&normalized===lastVoiceCommandText&&now-lastVoiceCommandAt<1800)continue;lastVoiceCommandText=normalized;lastVoiceCommandAt=now;commandQueue=commandQueue.then(()=>{if(!listening||session!==recognitionSession)return;return command(best,session)}).catch(err=>{if(listening&&session===recognitionSession)$("commandStatus").textContent="اجرای فرمان با خطا روبه‌رو شد: "+(err?.message||"خطای نامشخص")})}
+    if(best.trim()){const normalized=normalizeVoiceText(best),now=Date.now();if(normalized&&normalized===lastVoiceCommandText&&now-lastVoiceCommandAt<1800)continue;lastVoiceCommandText=normalized;lastVoiceCommandAt=now;const commandEpoch=voiceCommandEpoch;commandQueue=commandQueue.then(()=>{if(!listening||session!==recognitionSession||commandEpoch!==voiceCommandEpoch)return;return command(best,session)}).catch(err=>{if(listening&&session===recognitionSession)$("commandStatus").textContent="اجرای فرمان با خطا روبه‌رو شد: "+(err?.message||"خطای نامشخص")})}
    }
   };
   rec.onerror=e=>{
