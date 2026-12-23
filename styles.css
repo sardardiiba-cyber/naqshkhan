@@ -254,3 +254,6 @@ footer{text-align:center;color:#8b8e82;font-size:10px;padding:22px 12px 28px;bor
 .advanced-tools{margin:12px 0;border-top:1px solid #deded3;padding-top:10px}
 .advanced-tools summary{cursor:pointer;color:var(--forest);font-size:11px;font-weight:700;padding:7px 2px}
 .advanced-tools[open]{padding-bottom:5px}
+
+.dimension-settings{margin:8px 0 12px}
+.dimension-settings .grid{margin-top:10px}
