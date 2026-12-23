@@ -266,3 +266,7 @@ footer{text-align:center;color:#8b8e82;font-size:10px;padding:22px 12px 28px;bor
 .smart-setup-primary small{display:block;font-size:10px;line-height:1.9;color:#816d4c}
 .image-advanced-tools{margin:12px 0;padding:10px 12px;border:1px solid var(--line);background:#faf9f4;border-radius:6px}
 .image-advanced-tools .controls{margin-top:12px}
+
+/* The primary action must remain visibly active whenever the image panel is shown. */
+.smart-setup-primary #smartSetup:not(:disabled){opacity:1;filter:none;cursor:pointer;background:var(--forest);color:#fffdf6;border-color:var(--forest)}
+.smart-setup-primary #smartSetup:disabled{opacity:.72;cursor:progress}
