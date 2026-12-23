@@ -45,7 +45,7 @@ if (!sw.includes("naqshkhan-v86.003")) throw new Error("Service worker cache ver
 // Regression tests for Persian voice-command parsing.
 function extractFunction(source, name, nextName) {
   const start = source.indexOf("function " + name + "(");
-  const end = source.indexOf("function " + nextName + "(", start);
+  const end = source.indexOf("async function " + nextName + "(", start);
   if (start < 0 || end < 0) throw new Error("Could not extract " + name + " for testing.");
   return source.slice(start, end);
 }
