@@ -38,7 +38,52 @@ if (!html.includes('id="accessGate"') || !html.includes('id="licenseKey"')) thro
 if (!app.includes("ACCESS_TRIAL_MS=72*60*60*1000")) throw new Error("72-hour trial is not configured.");
 if (!app.includes("crypto.subtle.verify")) throw new Error("Signed license verification is missing.");
 if (!app.includes("backupBeforeLock")) throw new Error("Backup access after trial expiry is missing.");
-if (!sw.includes("naqshkhan-v86.002")) throw new Error("Service worker cache version is not 86.002.");
-
 if (!app.includes('main.inert=false;$("export").click();main.inert=accessLocked')) throw new Error("Backup export must remain available after trial expiry.");
 if (!sw.includes("naqshkhan-v86.002")) throw new Error("Service worker cache version is not 86.002.");
+
+
+// Regression tests for Persian voice-command parsing.
+function extractFunction(source, name, nextName) {
+  const start = source.indexOf("function " + name + "(");
+  const end = source.indexOf("function " + nextName + "(", start);
+  if (start < 0 || end < 0) throw new Error("Could not extract " + name + " for testing.");
+  return source.slice(start, end);
+}
+const voiceSource = extractFunction(app, "normalizeVoiceText", "executeVoiceCommand");
+function voiceParser(customWord = "") {
+  const context = { $: () => ({ value: customWord }) };
+  vm.runInNewContext(voiceSource, context);
+  return context;
+}
+const parser = voiceParser();
+const voiceCases = [
+  ["ردیف بعدی", "nextRow"],
+  ["ردیف قبلی", "prevRow"],
+  ["خانه بعدی", "next"],
+  ["خانه قبلی", "prev"],
+  ["دوباره بخوان", "repeat"],
+  ["مکث کن", "pause"],
+  ["ادامه بده", "resume"],
+  ["برو ردیف قبل", "prevRow"]
+];
+for (const [phrase, expected] of voiceCases) {
+  const actual = parser.commandMatches(phrase)[0]?.type;
+  if (actual !== expected) throw new Error("Voice command mismatch for «" + phrase + "»: " + actual);
+}
+if (parser.commandMatches("سلام، حالت چطوره؟").length) throw new Error("Unrelated speech must not trigger a voice command.");
+if (parser.normalizeVoiceText("ك ي ۱۲") !== "ک ی 12") throw new Error("Persian/Arabic character normalization failed.");
+if (voiceParser("حرکت").commandMatches("حرکت").at(0)?.type !== "next") throw new Error("Custom next-word command failed.");
+
+// Regression tests for mirrored half-row sequence boundaries.
+const sequenceSource = app.slice(app.indexOf("function fullSequence("), app.indexOf("function colorByCode("));
+function mirrored(half, mode) {
+  const context = { firstHalf: () => half, $: () => ({ value: mode }) };
+  vm.runInNewContext(sequenceSource, context);
+  return Array.from(context.fullSequence());
+}
+const oddHalf = ["A", "B", "C"];
+const evenHalf = ["A", "B"];
+if (mirrored(oddHalf, "mirror").join("") !== "ABCBA") throw new Error("Odd-length mirror sequence duplicated its center cell.");
+if (mirrored(evenHalf, "mirror").join("") !== "ABBA") throw new Error("Even-length mirror sequence boundary is incorrect.");
+if (mirrored(oddHalf, "once").join("") !== "ABC") throw new Error("Single-half reading mode changed the sequence.");
+console.log("Regression checks passed: Persian voice commands and mirrored row sequences.");
