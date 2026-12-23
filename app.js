@@ -799,8 +799,14 @@ function commandMatches(phrase){
  for(const [type,re] of patterns){let m;while((m=re.exec(t))!==null)hits.push({type,index:m.index,length:m[0].length,score:m[0].length+(/[\s]/.test(m[0])?2:0)})}
  const custom=normalizeVoiceText($("nextWord").value);
  if(custom&&custom.length>=2){const escaped=custom.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),re=new RegExp("(?:^|\\s)"+escaped+"(?=\\s|$)","g");let m;while((m=re.exec(t))!==null)hits.push({type:"next",index:m.index,length:m[0].length,score:m[0].length})}
- hits.sort((a,b)=>b.score-a.score||a.index-b.index);
- return hits.length?[hits[0]]:[];
+ hits.sort((a,b)=>a.index-b.index||b.length-a.length||b.score-a.score);
+ const selected=[];
+ for(const hit of hits){
+  const start=hit.index,end=hit.index+hit.length;
+  if(selected.some(item=>start<item.index+item.length&&end>item.index))continue;
+  selected.push(hit);
+ }
+ return selected;
 }
 async function executeVoiceCommand(type){
  if(type==="next"){stop();index=Math.min(Math.max(0,fullSequence().length-1),index+Math.max(1,spokenCount));await speakCurrent()}
@@ -818,8 +824,15 @@ async function command(phrase,session){
  if(recognition&&recognitionStarting){try{recognition.stop()}catch(e){}}
  const labels={next:"خانه بعدی",prev:"خانه قبلی",repeat:"تکرار خانه",pause:"توقف خواندن",resume:"ادامه خواندن",nextRow:"ردیف بعدی",prevRow:"ردیف قبلی"};
  try{
-  await executeVoiceCommand(hits[0].type);
-  $("commandStatus").textContent="شنیده شد: «"+phrase+"» · اجرا شد: "+labels[hits[0].type];
+  const completed=[];
+  for(const hit of hits){
+   if(!listening||session!==recognitionSession)break;
+   await executeVoiceCommand(hit.type);
+   completed.push(labels[hit.type]);
+  }
+  $("commandStatus").textContent=completed.length
+   ?"شنیده شد: «"+phrase+"» · اجرا شد: "+completed.join("، ")
+   :"فرمان به‌دلیل توقف میکروفون اجرا نشد.";
  }finally{
   voiceCommandBusy=false;
   if(listening&&session===recognitionSession&&!recognitionRestartTimer)recognitionRestartTimer=setTimeout(()=>{recognitionRestartTimer=null;if(listening&&session===recognitionSession&&!recognitionStarting){recognition=null;startRecognition()}},900);
@@ -844,7 +857,7 @@ function startRecognition(){
    for(let i=e.resultIndex;i<e.results.length;i++){
     const result=e.results[i];if(!result.isFinal)continue;
     let best="",bestScore=-1;
-    for(let j=0;j<result.length;j++){const phrase=result[j].transcript||"",hits=commandMatches(phrase),score=hits.length?hits[0].score:0;if(score>bestScore){best=phrase;bestScore=score}}
+    for(let j=0;j<result.length;j++){const phrase=result[j].transcript||"",hits=commandMatches(phrase),score=hits.reduce((sum,hit)=>sum+hit.score,0)+hits.length*4;if(score>bestScore){best=phrase;bestScore=score}}
     if(best.trim()){const normalized=normalizeVoiceText(best),now=Date.now();if(normalized&&normalized===lastVoiceCommandText&&now-lastVoiceCommandAt<1800)continue;lastVoiceCommandText=normalized;lastVoiceCommandAt=now;const commandEpoch=voiceCommandEpoch;commandQueue=commandQueue.then(()=>{if(!listening||session!==recognitionSession||commandEpoch!==voiceCommandEpoch)return;return command(best,session)}).catch(err=>{if(listening&&session===recognitionSession)$("commandStatus").textContent="اجرای فرمان با خطا روبه‌رو شد: "+(err?.message||"خطای نامشخص")})}
    }
   };
