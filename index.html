@@ -20,23 +20,37 @@
 </div></div>
 <div class="map-library"><label>نام این نقشه<input id="mapName" type="text" placeholder="مثلاً نقشه فرش اتاق پذیرایی"></label><label>نقشه‌های ذخیره‌شده<select id="mapLibrary"><option value="">انتخاب نقشه ذخیره‌شده…</option></select></label><button type="button" id="newMap" class="secondary">＋ ساخت نقشه جدید</button></div>
 <div id="empty" class="empty"><div class="empty-icon">▧</div><b>هنوز نقشه‌ای وارد نشده</b><span>برای شروع، عکس نقشه قالی را انتخاب کن.</span></div>
-<div id="imageArea" class="image-area hidden"><canvas id="canvas"></canvas><div id="cornerFineTune" class="corner-fine hidden"><b id="cornerFineLabel">تنظیم دقیق گوشه</b><canvas id="cornerMagnifier" width="220" height="220" aria-label="نمای بزرگ‌شده محل انتخاب گوشه"></canvas><p>مرکز علامت قرمز محل دقیق گوشه است. با دکمه‌ها آن را جابه‌جا کن.</p><label>مقدار حرکت <select id="cornerStep"><option value="1">۱ پیکسل</option><option value="3">۳ پیکسل</option><option value="8">۸ پیکسل</option><option value="20">۲۰ پیکسل</option></select></label><div class="corner-pad"><button type="button" data-dx="0" data-dy="-1">↑</button><button type="button" data-dx="-1" data-dy="0">←</button><button type="button" data-dx="1" data-dy="0">→</button><button type="button" data-dx="0" data-dy="1">↓</button></div><div class="corner-actions"><button type="button" id="undoCorner" class="secondary">حذف نقطه</button><button type="button" id="confirmCorner" class="primary">تأیید این گوشه</button></div></div><div class="hint">برای صاف‌کردن عکس، چهار گوشه خود نقشه را به ترتیب مشخص کن؛ سپس محدوده را برش بده.</div><button type="button" id="rectifyImage" class="secondary wide">صاف‌کردن و اصلاح کجی تصویر</button><p id="rectifyStatus" class="status">اصلاح پرسپکتیو روی همین دستگاه انجام می‌شود.</p><button type="button" id="restoreOriginal" class="secondary wide">بازگشت به تصویر اصلی</button><div id="imageCompare" class="image-compare hidden"><h3>مقایسه تصویر اصلی و نسخه فعلی</h3><div class="compare-grid"><figure><figcaption>تصویر اصلی</figcaption><img id="originalPreview" alt="تصویر اصلی"></figure><figure><figcaption>نسخه فعلی پس از اصلاح</figcaption><img id="processedPreview" alt="نسخه فعلی تصویر"></figure></div><p>این نمایش برای بررسی چشمی است؛ تصویر اصلی تغییر نمی‌کند. برای نگهداری نسخه پردازش‌شده، دکمه ذخیره نقشه را بزن.</p></div></div>
-<div class="controls"><label>برش از چپ <input id="cropX" type="range" min="0" max="30" value="0"></label><label>برش از بالا <input id="cropY" type="range" min="0" max="30" value="0"></label><label>برش از راست <input id="cropR" type="range" min="70" max="100" value="100"></label><label>برش از پایین <input id="cropB" type="range" min="70" max="100" value="100"></label></div>
+<div id="imageArea" class="image-area hidden">
+ <div class="smart-setup smart-setup-primary">
+  <div><b>تنظیم خودکار نقشه</b><p>بعد از انتخاب عکس، فقط این دکمه را بزن. برنامه تصویر را ذخیره می‌کند و شبکه پیشنهادی را آماده می‌سازد.</p></div>
+  <button id="smartSetup" class="primary wide" type="button" disabled>✦ تنظیم خودکار نقشه</button>
+  <p id="smartSetupStatus" aria-live="polite">ابتدا عکس نقشه را انتخاب کن؛ سپس تنظیم خودکار را اجرا کن.</p>
+  <small>توجه: در نسخه فعلی، محدوده از قاب عکس تخمین زده می‌شود و خطوط شبکه پیشنهاد می‌شوند. تشخیص هوشمند واقعی چهار گوشه فرش و اصلاح خودکار پرسپکتیو هنوز در حال توسعه است؛ در صورت نیاز می‌توانی اصلاح دستی را باز کنی.</small>
+ </div>
+ <canvas id="canvas"></canvas>
+ <details class="advanced-tools image-advanced-tools">
+  <summary>اصلاح دستی عکس، کجی و برش (فقط در صورت نیاز)</summary>
+  <div id="cornerFineTune" class="corner-fine hidden"><b id="cornerFineLabel">تنظیم دقیق گوشه</b><canvas id="cornerMagnifier" width="220" height="220" aria-label="نمای بزرگ‌شده محل انتخاب گوشه"></canvas><p>مرکز علامت قرمز محل دقیق گوشه است. با دکمه‌ها آن را جابه‌جا کن.</p><label>مقدار حرکت <select id="cornerStep"><option value="1">۱ پیکسل</option><option value="3">۳ پیکسل</option><option value="8">۸ پیکسل</option><option value="20">۲۰ پیکسل</option></select></label><div class="corner-pad"><button type="button" data-dx="0" data-dy="-1">↑</button><button type="button" data-dx="-1" data-dy="0">←</button><button type="button" data-dx="1" data-dy="0">→</button><button type="button" data-dx="0" data-dy="1">↓</button></div><div class="corner-actions"><button type="button" id="undoCorner" class="secondary">حذف نقطه</button><button type="button" id="confirmCorner" class="primary">تأیید این گوشه</button></div></div>
+  <div class="hint">اگر عکس کج است، چهار گوشه خود نقشه را به‌ترتیب مشخص کن؛ سپس اصلاح پرسپکتیو را اجرا کن.</div>
+  <button type="button" id="rectifyImage" class="secondary wide">صاف‌کردن و اصلاح کجی تصویر</button><p id="rectifyStatus" class="status">اصلاح دستی پرسپکتیو روی همین دستگاه انجام می‌شود.</p>
+  <button type="button" id="restoreOriginal" class="secondary wide">بازگشت به تصویر اصلی</button>
+  <div id="imageCompare" class="image-compare hidden"><h3>مقایسه تصویر اصلی و نسخه فعلی</h3><div class="compare-grid"><figure><figcaption>تصویر اصلی</figcaption><img id="originalPreview" alt="تصویر اصلی"></figure><figure><figcaption>نسخه فعلی پس از اصلاح</figcaption><img id="processedPreview" alt="نسخه فعلی تصویر"></figure></div><p>این نمایش برای بررسی چشمی است؛ تصویر اصلی تغییر نمی‌کند. برای نگهداری نسخه پردازش‌شده، دکمه ذخیره نقشه را بزن.</p></div>
+  <div class="controls"><label>برش از چپ <input id="cropX" type="range" min="0" max="30" value="0"></label><label>برش از بالا <input id="cropY" type="range" min="0" max="30" value="0"></label><label>برش از راست <input id="cropR" type="range" min="70" max="100" value="100"></label><label>برش از پایین <input id="cropB" type="range" min="70" max="100" value="100"></label></div>
+ </details>
+</div>
 <details class="advanced-tools dimension-settings"><summary>تنظیم تعداد ردیف و خانه (اختیاری)</summary><div class="grid two"><label>تعداد ردیف‌های قابل خواندن<input id="rows" type="number" min="1" value="300"></label><label>تعداد خانه در نیمه اول<input id="halfCols" type="number" min="1" value="100"></label></div></details>
-<div class="notice">بعد از ذخیره تصویر، «تنظیم خودکار نقشه» را امتحان کن. این نسخه فقط پیشنهاد اولیه محدوده و خطوط را می‌سازد؛ تشخیص واقعی هوش مصنوعی برای کجی، ردیف‌ها، خانه‌ها و رنگ نخ‌ها در مراحل بعدی اضافه می‌شود.</div>
-<button id="saveMap" class="primary wide" disabled>ذخیره نقشه و تنظیمات</button><p id="mapStatus" class="status"></p>
+<button id="saveMap" class="secondary wide" disabled>ذخیره تغییرات دستی</button><p id="mapStatus" class="status"></p>
 <div id="gridTool" class="grid-tool hidden">
- <div class="grid-tool-head"><div><h3>تنظیم هوشمند نقشه</h3><p>ابتدا پیشنهاد خودکار را امتحان کن؛ فقط اگر بخشی اشتباه بود، همان قسمت را دستی اصلاح کن.</p></div><span class="pill">آزمایشی</span></div>
- <div class="smart-setup"><button id="smartSetup" class="primary wide" type="button" disabled>✦ تنظیم خودکار نقشه</button><p id="smartSetupStatus" aria-live="polite">پس از آماده‌شدن تصویر، با یک لمس پیشنهاد اولیه محدوده و خطوط را دریافت کن.</p><small>این نسخه آزمایشی از تحلیل تصویری روی گوشی استفاده می‌کند؛ هنوز مدل آموزش‌دیده هوش مصنوعی به آن متصل نشده است. نتیجه را پیش از تأیید بررسی کن.</small></div>
+ <div class="grid-tool-head"><div><h3>نتیجه تنظیم خودکار</h3><p>پیشنهاد خطوط روی تصویر نمایش داده شده؛ فقط اگر اشتباه بود، از ابزار دستی استفاده کن.</p></div><span class="pill">آزمایشی</span></div>
  <div class="grid-analysis" id="gridAnalysis" aria-live="polite"><b>هنوز تحلیلی انجام نشده است.</b><span>پس از تنظیم خودکار، خطوط پیشنهادی روی تصویر نمایش داده می‌شوند.</span></div>
  <canvas id="gridCanvas" class="grid-canvas" aria-label="پیش‌نمایش شبکه پیشنهادی روی تصویر نقشه"></canvas>
  <div class="grid-tool-legend"><span><i class="legend-row"></i> خطوط ردیف</span><span><i class="legend-col"></i> خطوط خانه</span></div>
- <details class="advanced-tools"><summary>تنظیم دستی و ابزارهای پیشرفته</summary>
-  <div class="grid-tool-actions"><button id="pickGridCorners" class="secondary" type="button">تعیین یا اصلاح چهار گوشه</button><button id="resetGridCorners" class="secondary" type="button">پاک‌کردن نقاط</button></div>
+ <details class="advanced-tools"><summary>اصلاح دستی شبکه و خطوط (فقط در صورت نیاز)</summary>
+  <div class="grid-tool-actions"><button id="pickGridCorners" class="secondary" type="button">تعیین یا اصلاح چهار گوشه محدوده بافت</button><button id="resetGridCorners" class="secondary" type="button">پاک‌کردن نقاط</button></div>
   <div class="grid-tool-actions"><button id="analyzeGridEdges" class="secondary" type="button" disabled>تحلیل دوباره خطوط</button><button id="clearGridAdjustments" class="secondary" type="button" disabled>بازگشت به شبکه اولیه</button></div>
   <p class="grid-caution">برای اصلاح دستی، چهار گوشه محدوده بافت را به‌ترتیب انتخاب کن؛ هر نقطه را با ذره‌بین و کلیدهای حرکت دقیق و تأیید کن.</p>
- </details><p id="gridStatus" class="map-note" aria-live="polite">پس از ذخیره نقشه، برای شروع چهار گوشه محدوده بافت را مشخص کن.</p>
- <small class="grid-caution">این ابزار فعلاً شبکه منظم پیشنهادی را بین چهار نقطه رسم می‌کند؛ خطوط واقعی را با هوش مصنوعی تشخیص نمی‌دهد و برای نقشه‌های دارای انحنا یا خانه‌های نامنظم باید بعداً اصلاح دقیق‌تری اضافه شود.</small>
+ </details><p id="gridStatus" class="map-note" aria-live="polite">پس از تنظیم خودکار، در صورت نیاز شبکه را اصلاح کن.</p>
+ <small class="grid-caution">تحلیل خطوط فعلی کمکی و آزمایشی است؛ مرز واقعی خانه‌ها و رنگ نخ‌ها را تضمین نمی‌کند.</small>
 </div>
 </section>
 <section id="reader" class="panel hidden">
