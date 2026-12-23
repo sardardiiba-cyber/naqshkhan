@@ -391,14 +391,30 @@ function quadIsValid(points,width,height){
  return Math.abs(area)>width*height*.002;
 }
 function gridQuadIsValid(points){return !!gridImage&&quadIsValid(points,gridImage.naturalWidth,gridImage.naturalHeight)}
+function runSmartSetup(){
+ const button=$("smartSetup"),status=$("smartSetupStatus");
+ if(!gridImage||!gridImage.complete||!gridImage.naturalWidth){status.textContent="تصویر هنوز آماده نیست؛ چند لحظه صبر کن.";return}
+ button.disabled=true;button.textContent="در حال تحلیل تصویر…";status.textContent="در حال ساخت پیشنهاد اولیه محدوده و بررسی خطوط؛ ممکن است روی گوشی ضعیف کمی زمان ببرد.";
+ try{
+  const w=gridImage.naturalWidth,h=gridImage.naturalHeight,margin=Math.max(1,Math.round(Math.min(w,h)*.006));
+  const proposed=[{x:margin,y:margin},{x:w-1-margin,y:margin},{x:w-1-margin,y:h-1-margin},{x:margin,y:h-1-margin}];
+  if(!gridQuadIsValid(proposed))throw Error("ابعاد تصویر برای ساخت محدوده پیشنهادی کافی نیست.");
+  gridCorners=proposed;gridPickMode=false;gridRowOffsets=[];gridColOffsets=[];gridAnalysisStats=null;
+  persistGridCalibration();drawGridOverlay();analyzeGridEdges();
+  status.textContent="پیشنهاد اولیه آماده شد. محدوده فعلاً بر اساس قاب عکس تنظیم شده و تعداد ردیف/خانه از تنظیمات فعلی گرفته شده است؛ اگر بافت تمام عکس را پر نکرده یا خطوط دقیق نیستند، فقط همان بخش را از قسمت تنظیم دستی اصلاح کن.";
+ }catch(error){
+  status.textContent="تنظیم خودکار کامل نشد: "+(error?.message||"خطای ناشناخته")+". از تنظیم دستی استفاده کن.";
+ }finally{button.disabled=false;button.textContent="✦ اجرای دوباره تنظیم خودکار"}
+}
 function initGridTool(){
  const box=$("gridTool");if(!box)return;updateGridAnalysisUi();
+ const smartButton=$("smartSetup");if(smartButton)smartButton.disabled=!gridImage;
  if(!state.image){box.classList.add("hidden");return}
  box.classList.remove("hidden");
  if(gridImageSource!==state.image){
   gridImageSource=state.image;gridImage=new Image();
-  gridImage.onload=()=>{drawGridOverlay();updateGridAnalysisUi()};
-  gridImage.onerror=()=>{$("gridStatus").textContent="تصویر شبکه باز نشد؛ نقشه را دوباره ذخیره کن."};
+  gridImage.onload=()=>{drawGridOverlay();updateGridAnalysisUi();const smart=$("smartSetup");if(smart)smart.disabled=false;};
+  gridImage.onerror=()=>{$("gridStatus").textContent="تصویر شبکه باز نشد؛ نقشه را دوباره ذخیره کن.";const smart=$("smartSetup");if(smart)smart.disabled=true;};
   gridImage.src=state.image;
  }else drawGridOverlay();
 }
@@ -436,6 +452,7 @@ function persistGridCalibration(){
  try{localStorage.setItem("naqshkhan-state",JSON.stringify(state))}catch(e){}
  if(state.image)saveMapRecord().catch(()=>{$("gridStatus").textContent="شبکه روی صفحه دیده می‌شود اما ذخیره پایدار آن انجام نشد."});
 }
+$("smartSetup").onclick=runSmartSetup;
 $("pickGridCorners").onclick=()=>{
  if(!state.image){$("gridStatus").textContent="ابتدا نقشه را ذخیره کن.";return}
  gridPickMode=true;gridCorners=[];gridRowOffsets=[];gridColOffsets=[];gridAnalysisStats=null;state.gridCorners=[];state.gridRowOffsets=[];state.gridColOffsets=[];
