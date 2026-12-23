@@ -209,7 +209,7 @@ function loadSelectedImage(e){
    if(loadToken!==imageLoadToken||state.mapId!==mapId)return;
    sourceImage=image;resetTransientMapTools();$("gridTool").classList.add("hidden");
    originalImageBlob=f;state.image=null;state.originalImageAvailable=false;
-   $("empty").classList.add("hidden");$("imageArea").classList.remove("hidden");$("saveMap").disabled=false;
+   $("empty").classList.add("hidden");$("imageArea").classList.remove("hidden");$("saveMap").disabled=false;$("smartSetup").disabled=false;
    ["cropX","cropY"].forEach(id=>$(id).value=0);["cropR","cropB"].forEach(id=>$(id).value=100);
    drawImage();updateImageComparison();
    notify("تصویر «"+f.name+"» آماده شد؛ با زدن «ذخیره نقشه»، عکس و نسخه اصلی آن ثبت می‌شوند.");
@@ -305,7 +305,24 @@ function imagePointFromCanvas(canvas,img,e){
 }
 $("canvas").addEventListener("click",e=>{if(!cornerMode||warpCorners.length>=4)return;cornerFineTarget="warp";warpCorners.push(imagePointFromCanvas($("canvas"),sourceImage,e));drawImage();$("rectifyStatus").textContent="ذره‌بین را بررسی کن، با جهت‌ها نقطه را دقیق جابه‌جا کن و تأیید را بزن."});
 ["cropX","cropY","cropR","cropB"].forEach(id=>$(id).oninput=drawImage);
-$("saveMap").onclick=async()=>{if(!sourceImage||!$("canvas").width){notify("ابتدا تصویر نقشه را آماده کن.");return}await flushMapPersistence();let c=$("canvas"),x=+$("cropX").value/100*c.width,y=+$("cropY").value/100*c.height,r=+$("cropR").value/100*c.width,b=+$("cropB").value/100*c.height,cropW=Math.max(1,r-x),cropH=Math.max(1,b-y),scale=Math.min(1,2200/Math.max(cropW,cropH)),out=document.createElement("canvas");out.width=Math.max(1,Math.round(cropW*scale));out.height=Math.max(1,Math.round(cropH*scale));out.getContext("2d").drawImage(sourceImage,x,y,cropW,cropH,0,0,out.width,out.height);const previousMapImage=state.image;state.image=out.toDataURL("image/jpeg",.92);const gridWasReset=!!previousMapImage&&previousMapImage!==state.image;if(gridWasReset){gridCorners=[];gridRowOffsets=[];gridColOffsets=[];gridAnalysisStats=null;state.gridCorners=[];state.gridRowOffsets=[];state.gridColOffsets=[];state.gridAnalysisStats=null;gridImage=null;gridImageSource=""}state.originalImageAvailable=!!originalImageBlob;state.mapName=state.mapName||$("mapName").value.trim()||"نقشه بدون نام";state.rows=+$("rows").value;state.halfCols=+$("halfCols").value;saveMapRecord(originalImageBlob).then(()=>{try{localStorage.setItem("naqshkhan-state",JSON.stringify(state))}catch(e){notify("نقشه در پایگاه اصلی ذخیره شد؛ اما حافظه سریع مرورگر برای نگهداری وضعیت کافی نیست.")}initGridTool();notify(gridWasReset?"تصویر نقشه تغییر کرد و شبکه قبلی پاک شد؛ برای نمونه‌برداری دقیق، چهار گوشه را دوباره تنظیم کن.":"نقشه «"+state.mapName+"» ذخیره شد و در فهرست نقشه‌ها قرار گرفت.");refreshMapList()}).catch(()=>notify("ذخیره نقشه و تصویر اصلی در پایگاه محلی انجام نشد؛ نسخه قبلی حفظ شده است. فضای دستگاه را بررسی کن."))};
+async function saveCurrentMap(){
+ if(!sourceImage||!$("canvas").width){notify("ابتدا تصویر نقشه را آماده کن.");return false}
+ try{
+  await flushMapPersistence();
+  const c=$("canvas"),x=+$("cropX").value/100*c.width,y=+$("cropY").value/100*c.height,r=+$("cropR").value/100*c.width,b=+$("cropB").value/100*c.height,cropW=Math.max(1,r-x),cropH=Math.max(1,b-y),scale=Math.min(1,2200/Math.max(cropW,cropH)),out=document.createElement("canvas");
+  out.width=Math.max(1,Math.round(cropW*scale));out.height=Math.max(1,Math.round(cropH*scale));out.getContext("2d").drawImage(sourceImage,x,y,cropW,cropH,0,0,out.width,out.height);
+  const previousMapImage=state.image;state.image=out.toDataURL("image/jpeg",.92);
+  const gridWasReset=!!previousMapImage&&previousMapImage!==state.image;
+  if(gridWasReset){gridCorners=[];gridRowOffsets=[];gridColOffsets=[];gridAnalysisStats=null;state.gridCorners=[];state.gridRowOffsets=[];state.gridColOffsets=[];state.gridAnalysisStats=null;gridImage=null;gridImageSource=""}
+  state.originalImageAvailable=!!originalImageBlob;state.mapName=state.mapName||$("mapName").value.trim()||"نقشه بدون نام";state.rows=+$("rows").value;state.halfCols=+$("halfCols").value;
+  await saveMapRecord(originalImageBlob);
+  try{localStorage.setItem("naqshkhan-state",JSON.stringify(state))}catch(e){notify("نقشه در پایگاه اصلی ذخیره شد؛ اما حافظه سریع مرورگر برای نگهداری وضعیت کافی نیست.")}
+  initGridTool();refreshMapList();
+  notify(gridWasReset?"تصویر نقشه تغییر کرد و شبکه قبلی پاک شد؛ برای نمونه‌برداری دقیق، شبکه را دوباره تنظیم کن.":"نقشه «"+state.mapName+"» ذخیره شد.");
+  return true;
+ }catch(error){notify("ذخیره نقشه و تصویر اصلی انجام نشد؛ نسخه قبلی حفظ شده است. فضای دستگاه را بررسی کن.");return false}
+}
+$("saveMap").onclick=saveCurrentMap;
 
 
 function updateGridAnalysisUi(){
@@ -391,30 +408,40 @@ function quadIsValid(points,width,height){
  return Math.abs(area)>width*height*.002;
 }
 function gridQuadIsValid(points){return !!gridImage&&quadIsValid(points,gridImage.naturalWidth,gridImage.naturalHeight)}
-function runSmartSetup(){
+async function waitForGridImage(timeoutMs=10000){
+ const started=Date.now();
+ while(Date.now()-started<timeoutMs){
+  if(gridImage&&gridImage.complete&&gridImage.naturalWidth&&gridImageSource===state.image)return gridImage;
+  await new Promise(resolve=>setTimeout(resolve,80));
+ }
+ throw Error("آماده‌سازی تصویر شبکه بیش از حد طول کشید؛ دوباره تلاش کن.");
+}
+async function runSmartSetup(){
  const button=$("smartSetup"),status=$("smartSetupStatus");
- if(!gridImage||!gridImage.complete||!gridImage.naturalWidth){status.textContent="تصویر هنوز آماده نیست؛ چند لحظه صبر کن.";return}
- button.disabled=true;button.textContent="در حال تحلیل تصویر…";status.textContent="در حال ساخت پیشنهاد اولیه محدوده و بررسی خطوط؛ ممکن است روی گوشی ضعیف کمی زمان ببرد.";
+ if(!sourceImage||!sourceImage.naturalWidth){status.textContent="ابتدا عکس نقشه را از دوربین یا گالری انتخاب کن.";return}
+ button.disabled=true;button.textContent="در حال تنظیم خودکار…";status.textContent="در حال ذخیره تصویر و آماده‌سازی محدوده و خطوط پیشنهادی…";
  try{
+  const saved=await saveCurrentMap();
+  if(!saved)throw Error("ذخیره اولیه تصویر انجام نشد.");
+  await waitForGridImage();
   const w=gridImage.naturalWidth,h=gridImage.naturalHeight,margin=Math.max(1,Math.round(Math.min(w,h)*.006));
   const proposed=[{x:margin,y:margin},{x:w-1-margin,y:margin},{x:w-1-margin,y:h-1-margin},{x:margin,y:h-1-margin}];
   if(!gridQuadIsValid(proposed))throw Error("ابعاد تصویر برای ساخت محدوده پیشنهادی کافی نیست.");
   gridCorners=proposed;gridPickMode=false;gridRowOffsets=[];gridColOffsets=[];gridAnalysisStats=null;
-  persistGridCalibration();drawGridOverlay();analyzeGridEdges();
-  status.textContent="پیشنهاد اولیه آماده شد. محدوده فعلاً بر اساس قاب عکس تنظیم شده و تعداد ردیف/خانه از تنظیمات فعلی گرفته شده است؛ اگر بافت تمام عکس را پر نکرده یا خطوط دقیق نیستند، فقط همان بخش را از قسمت تنظیم دستی اصلاح کن.";
+  analyzeGridEdges();persistGridCalibration();drawGridOverlay();
+  status.textContent="تنظیم اولیه انجام شد و نقشه ذخیره شد. در این نسخه محدوده از قاب عکس برآورد می‌شود و خطوط شبکه پیشنهاد می‌شوند؛ تشخیص واقعی گوشه‌های فرش و صاف‌کردن خودکار پرسپکتیو هنوز به مدل بینایی نیاز دارد. اگر عکس کج است یا حاشیه دارد، فقط همان قسمت را از «اصلاح دستی» تنظیم کن.";
  }catch(error){
-  status.textContent="تنظیم خودکار کامل نشد: "+(error?.message||"خطای ناشناخته")+". از تنظیم دستی استفاده کن.";
- }finally{button.disabled=false;button.textContent="✦ اجرای دوباره تنظیم خودکار"}
+  status.textContent="تنظیم خودکار کامل نشد: "+(error?.message||"خطای ناشناخته")+". تصویر اصلی حفظ شده؛ می‌توانی از اصلاح دستی استفاده کنی.";
+ }finally{button.disabled=false;button.textContent="✦ تنظیم خودکار نقشه"}
 }
 function initGridTool(){
  const box=$("gridTool");if(!box)return;updateGridAnalysisUi();
- const smartButton=$("smartSetup");if(smartButton)smartButton.disabled=!gridImage;
  if(!state.image){box.classList.add("hidden");return}
  box.classList.remove("hidden");
  if(gridImageSource!==state.image){
   gridImageSource=state.image;gridImage=new Image();
-  gridImage.onload=()=>{drawGridOverlay();updateGridAnalysisUi();const smart=$("smartSetup");if(smart)smart.disabled=false;};
-  gridImage.onerror=()=>{$("gridStatus").textContent="تصویر شبکه باز نشد؛ نقشه را دوباره ذخیره کن.";const smart=$("smartSetup");if(smart)smart.disabled=true;};
+  gridImage.onload=()=>{drawGridOverlay();updateGridAnalysisUi();};
+  gridImage.onerror=()=>{$("gridStatus").textContent="تصویر شبکه باز نشد؛ نقشه را دوباره ذخیره کن.";};
   gridImage.src=state.image;
  }else drawGridOverlay();
 }
