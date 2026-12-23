@@ -33,3 +33,9 @@ console.log("Smoke checks passed: JavaScript syntax, HTML IDs, manifest, and off
 
 if (!app.includes("commandEpoch!==voiceCommandEpoch")) throw new Error("Queued voice commands are not invalidated after a command starts.");
 if (!app.includes("voiceCommandEpoch++")) throw new Error("Voice command epoch is not advanced to invalidate stale commands.");
+
+if (!html.includes('id="accessGate"') || !html.includes('id="licenseKey"')) throw new Error("License gate UI is missing.");
+if (!app.includes("ACCESS_TRIAL_MS=72*60*60*1000")) throw new Error("72-hour trial is not configured.");
+if (!app.includes("crypto.subtle.verify")) throw new Error("Signed license verification is missing.");
+if (!app.includes("backupBeforeLock")) throw new Error("Backup access after trial expiry is missing.");
+if (!sw.includes("naqshkhan-v86.001")) throw new Error("Service worker cache version is not 86.001.");
