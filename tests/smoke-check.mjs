@@ -39,7 +39,7 @@ if (!app.includes("ACCESS_TRIAL_MS=72*60*60*1000")) throw new Error("72-hour tri
 if (!app.includes("crypto.subtle.verify")) throw new Error("Signed license verification is missing.");
 if (!app.includes("backupBeforeLock")) throw new Error("Backup access after trial expiry is missing.");
 if (!app.includes('main.inert=false;$("export").click();main.inert=accessLocked')) throw new Error("Backup export must remain available after trial expiry.");
-if (!sw.includes("naqshkhan-v86.006")) throw new Error("Service worker cache version is not 86.005.");
+if (!sw.includes("naqshkhan-v86.007")) throw new Error("Service worker cache version is not 86.007.");
 
 
 // Regression tests for Persian voice-command parsing.
@@ -95,8 +95,10 @@ if (mirrored(oddHalf, "once").join("") !== "ABC") throw new Error("Single-half r
 console.log("Regression checks passed: Persian voice commands and mirrored row sequences.");
 
 if (!html.includes('id="smartSetup"') || !html.includes('id="smartSetupStatus"')) throw new Error("One-tap smart setup UI is missing.");
-if (!app.includes("function runSmartSetup()") || !app.includes("analyzeGridEdges();")) throw new Error("Smart setup workflow is incomplete.");
-if (!html.includes("هنوز مدل آموزش‌دیده هوش مصنوعی به آن متصل نشده است")) throw new Error("Experimental AI limitations must be disclosed.");
+if (html.indexOf('id="smartSetup"') > html.indexOf('id="rectifyImage"')) throw new Error("The automatic setup action must appear before manual perspective controls.");
+if (!html.includes("اصلاح دستی عکس، کجی و برش (فقط در صورت نیاز)")) throw new Error("Manual image controls should be collapsed under an optional section.");
+if (!app.includes("async function runSmartSetup()") || !app.includes("await saveCurrentMap()") || !app.includes("analyzeGridEdges();")) throw new Error("Smart setup must save the selected image and then prepare the grid.");
+if (!html.includes("تشخیص هوشمند واقعی چهار گوشه فرش و اصلاح خودکار پرسپکتیو هنوز در حال توسعه است")) throw new Error("Current automatic setup limitations must be disclosed.");
 console.log("Smart setup checks passed: one-tap proposal, editable manual tools, and transparent experimental status.");
 
 if (!html.includes('class="advanced-tools dimension-settings"')) throw new Error("Optional dimension controls should be collapsed by default.");
