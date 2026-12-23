@@ -5,6 +5,97 @@ let mapSaveQueue=Promise.resolve(),mapOpenToken=0,imageLoadToken=0,mapPersistTim
 let gridImage=null,gridImageSource="",gridCorners=[],gridPickMode=false,gridRowOffsets=[],gridColOffsets=[],gridAnalysisStats=null;
 function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
 function notify(t){$("mapStatus").textContent=t}
+
+const ACCESS_PRODUCT="naqshkhan",ACCESS_TRIAL_MS=72*60*60*1000,ACCESS_PUBLIC_KEY="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEkViPWc3XUh01hVS3YTEyLDq5DebdSs3ykn+zE81oaGDtxW0qgRUe+NripEwcOeITnOp1dA3b882kiADQyBGzQ==";
+let accessLocked=false,accessMode="trial",accessExpiry=null,accessTick=null;
+function base64UrlBytes(value){const s=value.replace(/-/g,"+").replace(/_/g,"/");const raw=atob(s+"=".repeat((4-s.length%4)%4));return Uint8Array.from(raw,c=>c.charCodeAt(0))}
+function base64UrlText(value){return new TextDecoder().decode(base64UrlBytes(value))}
+async function verifyAccessLicense(token){
+ if(!token||typeof token!=="string")return null;
+ const parts=token.trim().split(".");if(parts.length!==2)return null;
+ try{
+  const payload=JSON.parse(base64UrlText(parts[0]));
+  if(payload.product!==ACCESS_PRODUCT||payload.version!==1||typeof payload.licenseId!=="string"||!payload.licenseId.trim()||!Number.isFinite(payload.issuedAt)||payload.issuedAt>Date.now()+86400000)return null;
+  if(payload.expiresAt!==null&&(!Number.isFinite(payload.expiresAt)||payload.expiresAt<=Date.now()))return null;
+  const keyBytes=Uint8Array.from(atob(ACCESS_PUBLIC_KEY),c=>c.charCodeAt(0));
+  const key=await crypto.subtle.importKey("spki",keyBytes,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
+  const ok=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,base64UrlBytes(parts[1]),new TextEncoder().encode(parts[0]));
+  return ok?payload:null;
+ }catch(e){return null}
+}
+function accessRemainingText(ms){
+ if(ms<=0)return "مهلت آزمایشی به پایان رسیده است.";
+ const hours=Math.ceil(ms/3600000),days=Math.floor(hours/24),rest=hours%24;
+ return days?days+" روز و "+rest+" ساعت باقی مانده":hours+" ساعت باقی مانده";
+}
+function setAccessLocked(locked){
+ accessLocked=locked;
+ const gate=$("accessGate"),main=document.querySelector("main");
+ if(gate)gate.classList.toggle("hidden",!locked&&!gate.dataset.open);
+ if(main)main.inert=locked;
+ if(gate){$("closeLicenseGate").classList.toggle("hidden",locked);$("backupBeforeLock").classList.toggle("hidden",!locked)}
+}
+function openLicenseGate(){
+ const gate=$("accessGate");gate.dataset.open="1";gate.classList.remove("hidden");
+ $("closeLicenseGate").classList.toggle("hidden",accessLocked);
+ $("backupBeforeLock").classList.toggle("hidden",!accessLocked);
+ $("licenseKey").focus();
+}
+function closeLicenseGate(){
+ if(accessLocked)return;
+ const gate=$("accessGate");gate.dataset.open="";gate.classList.add("hidden");
+}
+async function refreshAccessControl(){
+ const now=Date.now();let license=null;
+ try{license=await verifyAccessLicense(localStorage.getItem("naqshkhan-license-v1"))}catch(e){}
+ if(license){
+  accessMode="licensed";accessExpiry=license.expiresAt||null;
+  $("accessSummary").textContent=accessExpiry?"دسترسی دارای مجوز تا "+new Date(accessExpiry).toLocaleDateString("fa-IR"):"دسترسی با مجوز دائمی فعال است.";
+  $("accessRemaining").textContent="کلید معتبر: "+license.licenseId;
+  setAccessLocked(false);return;
+ }
+ accessMode="trial";
+ let started=0,lastSeen=0,clockRollback=false;
+ try{
+  started=Number(localStorage.getItem("naqshkhan-trial-start-v1")||0);
+  lastSeen=Number(localStorage.getItem("naqshkhan-last-seen-v1")||0);
+  if(!Number.isFinite(started)||started<=0){started=now;localStorage.setItem("naqshkhan-trial-start-v1",String(started))}
+  clockRollback=!!lastSeen&&now<lastSeen-300000;
+  if(!clockRollback)localStorage.setItem("naqshkhan-last-seen-v1",String(Math.max(now,lastSeen)));
+ }catch(e){if(!started)started=now}
+ const remaining=clockRollback?0:ACCESS_TRIAL_MS-(now-started);
+ $("accessSummary").textContent=remaining>0?"دسترسی آزمایشی کامل فعال است.":"برای ادامه استفاده، کلید معتبر لازم است.";
+ $("accessRemaining").textContent=clockRollback?"تغییر غیرعادی ساعت دستگاه شناسایی شد.":accessRemainingText(remaining);
+ $("licenseGateTitle").textContent=clockRollback?"بررسی زمان دستگاه":"مهلت آزمایشی به پایان رسیده است";
+ $("licenseGateMessage").textContent=clockRollback?"ساعت دستگاه نسبت به آخرین استفاده به عقب برگشته است. برای ادامه، کلید معتبر وارد کن.":"۷۲ ساعت استفاده آزمایشی کامل به پایان رسیده است. برای ادامه کار، کلید دسترسی معتبر را وارد کن. اطلاعات ذخیره‌شده پاک نمی‌شوند.";
+ setAccessLocked(remaining<=0);
+}
+async function submitAccessLicense(){
+ const button=$("unlockLicense"),status=$("licenseStatus"),token=$("licenseKey").value.trim();
+ button.disabled=true;status.textContent="در حال بررسی کلید…";
+ try{
+  const payload=await verifyAccessLicense(token);
+  if(!payload){status.textContent="کلید معتبر نیست یا تاریخ اعتبار آن گذشته است.";return}
+  localStorage.setItem("naqshkhan-license-v1",token);
+  $("licenseKey").value="";$("accessGate").dataset.open="";
+  status.textContent="کلید با موفقیت تأیید شد.";
+  await refreshAccessControl();
+  $("accessGate").classList.add("hidden");
+  notify("دسترسی با موفقیت فعال شد.");
+ }catch(e){status.textContent="ذخیره کلید انجام نشد؛ فضای ذخیره‌سازی مرورگر را بررسی کن."}
+ finally{button.disabled=false}
+}
+function initAccessControl(){
+ $("openLicenseGate").onclick=openLicenseGate;
+ $("unlockLicense").onclick=submitAccessLicense;
+ $("closeLicenseGate").onclick=closeLicenseGate;
+ $("backupBeforeLock").onclick=()=>$("export").click();
+ $("licenseKey").addEventListener("keydown",e=>{if(e.key==="Enter")submitAccessLicense()});
+ refreshAccessControl().catch(()=>{});
+ if(accessTick)clearInterval(accessTick);
+ accessTick=setInterval(()=>refreshAccessControl().catch(()=>{}),60000);
+}
+
 let deferredInstallPrompt=null;
 window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;$("installApp").textContent="نصب نقشه‌خوان روی گوشی";$("installStatus").textContent="برنامه آماده نصب است."});
 $("installApp").onclick=async()=>{if(!deferredInstallPrompt){$("installStatus").textContent="در Chrome اندروید، منوی سه‌نقطه را باز کن و «افزودن به صفحه اصلی» یا «Install app» را بزن. برای نصب، صفحه باید از نشانی HTTPS باز شده باشد.";return}const promptEvent=deferredInstallPrompt;deferredInstallPrompt=null;try{await promptEvent.prompt();const choice=await promptEvent.userChoice;$("installStatus").textContent=choice?.outcome==="accepted"?"درخواست نصب پذیرفته شد؛ آیکون برنامه را در صفحه اصلی پیدا کن.":"نصب انجام نشد؛ هر زمان خواستی دوباره تلاش کن."}catch(e){$("installStatus").textContent="درخواست نصب از این مرورگر در دسترس نیست؛ از منوی Chrome گزینه افزودن به صفحه اصلی را انتخاب کن."}};
@@ -924,3 +1015,5 @@ $("mapLibrary").onchange=e=>openSavedMap(e.target.value).catch(()=>notify("با�
 
 try{let saved=JSON.parse(localStorage.getItem("naqshkhan-state")||"null");if(saved){Object.assign(state,saved);if(!saved.mapId)state.mapId="map-legacy";if(saved.colors){colors=saved.colors;renderColors()}if(saved.sequence)$("sequence").value=saved.sequence;if(saved.readMode)$("readMode").value=saved.readMode;if(saved.direction)$("direction").value=saved.direction;if(saved.index!==undefined)index=saved.index;if(Array.isArray(saved.completedRows))state.completedRows=saved.completedRows;if(saved.groupMode&&$("groupMode"))$("groupMode").value=saved.groupMode;if(saved.groupSize&&$("groupSize"))$("groupSize").value=saved.groupSize;if(saved.groupMode&&$("groupMode"))$("groupMode").value=saved.groupMode;if(saved.groupSize&&$("groupSize"))$("groupSize").value=saved.groupSize;$("rows").value=state.rows;$("halfCols").value=state.halfCols;$("rowNo").value=state.row||1;if(state.image){sourceImage=new Image();sourceImage.onload=async()=>{$("empty").classList.add("hidden");$("imageArea").classList.remove("hidden");$("saveMap").disabled=true;let c=$("canvas");c.width=sourceImage.naturalWidth;c.height=sourceImage.naturalHeight;c.getContext("2d").drawImage(sourceImage,0,0);updateReaderMap();try{originalImageBlob=await getOriginalImage(state.mapId)}catch(e){originalImageBlob=null}$("saveMap").disabled=false;updateImageComparison();gridCorners=Array.isArray(state.gridCorners)?state.gridCorners.map(p=>({x:p.x,y:p.y})):[];gridRowOffsets=Array.isArray(state.gridRowOffsets)?[...state.gridRowOffsets]:[];gridColOffsets=Array.isArray(state.gridColOffsets)?[...state.gridColOffsets]:[];updateGridAnalysisUi();initGridTool()};sourceImage.src=state.image};$("mapName").value=state.mapName||"";notify("اطلاعات ذخیره‌شده بازیابی شد.")}}catch(e){} refreshMapList().catch(()=>{});
 if("serviceWorker"in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(()=>$("offlineState").textContent="آماده").catch(()=>$("offlineState").textContent="نیازمند میزبانی HTTPS"))}
+
+initAccessControl();
