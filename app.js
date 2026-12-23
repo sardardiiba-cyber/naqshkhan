@@ -89,7 +89,7 @@ function initAccessControl(){
  $("openLicenseGate").onclick=openLicenseGate;
  $("unlockLicense").onclick=submitAccessLicense;
  $("closeLicenseGate").onclick=closeLicenseGate;
- $("backupBeforeLock").onclick=()=>$("export").click();
+ $("backupBeforeLock").onclick=()=>{const main=document.querySelector("main");main.inert=false;$("export").click();main.inert=accessLocked};
  $("licenseKey").addEventListener("keydown",e=>{if(e.key==="Enter")submitAccessLicense()});
  refreshAccessControl().catch(()=>{});
  if(accessTick)clearInterval(accessTick);
