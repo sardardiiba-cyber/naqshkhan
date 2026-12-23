@@ -335,41 +335,41 @@ function updateGridAnalysisUi(){
   box.innerHTML=gridAnalysisStats?"<b>تحلیل کمکی انجام شد · "+gridAnalysisStats.adjusted+" خط بررسی‌شده</b><span>"+(Number.isFinite(gridAnalysisStats.mean)?"میانگین تغییر روشنایی: "+gridAnalysisStats.mean.toFixed(1)+" واحد از ۲۵۵":"امتیاز روشنایی این تحلیل قدیمی ذخیره نشده است")+" · این نتیجه فقط پیشنهاد تصویری است و مرز واقعی خانه‌ها را تضمین نمی‌کند.</span>":"<b>تحلیل تصویر هنوز انجام نشده است.</b><span>پس از تعیین چهار گوشه، اختلاف روشنایی دو سوی خطوط برای پیشنهاد جابه‌جایی محدود بررسی می‌شود.</span>";
  }
 }
-function analyzeGridEdges(){
+async function analyzeGridEdges(){
  if(gridCorners.length!==4||!gridImage){$("gridStatus").textContent="ابتدا چهار گوشه معتبر محدوده بافت را تعیین کن.";return}
  const rows=Math.max(1,Math.min(500,+$("rows").value||state.rows||1)),cols=gridColumnCount();
  const c=document.createElement("canvas");c.width=gridImage.naturalWidth;c.height=gridImage.naturalHeight;
  const ctx=c.getContext("2d",{willReadFrequently:true});ctx.drawImage(gridImage,0,0);
  const data=ctx.getImageData(0,0,c.width,c.height).data;
- // یک‌بار خواندن تصویر، سپس نمونه‌برداری از بافر در حافظه برای جلوگیری از فراخوانی‌های مکرر canvas.
  const lum=(x,y)=>{x=Math.max(0,Math.min(c.width-1,Math.round(x)));y=Math.max(0,Math.min(c.height-1,Math.round(y)));const i=(y*c.width+x)*4;return .2126*data[i]+.7152*data[i+1]+.0722*data[i+2]};
- const analyze=(kind,count)=>{
-  const out=[],quality=[];const along=Math.min(36,Math.max(12,Math.floor((kind==="row"?c.width:c.height)/90)));
+ const yieldToUi=()=>new Promise(resolve=>setTimeout(resolve,0));
+ const analyze=async(kind,count)=>{
+  const out=[],quality=[],along=Math.min(28,Math.max(12,Math.floor((kind==="row"?c.width:c.height)/100)));
   for(let line=0;line<=count;line++){
    let best=0,bestScore=-1,base=0;
-   for(let step=-6;step<=6;step++){
+   for(let step=-5;step<=5;step++){
     const off=(line===0||line===count)?0:step*.04;let total=0,n=0;
     for(let k=1;k<along;k++){
      const t=k/along,u=kind==="row"?t:line/count,v=kind==="row"?line/count:t,p=gridBilinear(u,v);
      const pA=kind==="row"?gridBilinear(u,Math.max(0,v-.003)):gridBilinear(Math.max(0,u-.003),v);
      const pB=kind==="row"?gridBilinear(u,Math.min(1,v+.003)):gridBilinear(Math.min(1,u+.003),v);
      let nx=-(pB.y-pA.y),ny=pB.x-pA.x,len=Math.hypot(nx,ny)||1;nx/=len;ny/=len;
-     const edgeA=kind==="row"?gridBilinear(u,0):gridBilinear(0,v),edgeB=kind==="row"?gridBilinear(u,1):gridBilinear(1,v);const cell=Math.hypot(edgeB.x-edgeA.x,edgeB.y-edgeA.y)/Math.max(1,count),d=off*cell,delta=Math.max(1,cell*.07);
-     const x=p.x+nx*d,y=p.y+ny*d;
+     const edgeA=kind==="row"?gridBilinear(u,0):gridBilinear(0,v),edgeB=kind==="row"?gridBilinear(u,1):gridBilinear(1,v),cell=Math.hypot(edgeB.x-edgeA.x,edgeB.y-edgeA.y)/Math.max(1,count),d=off*cell,delta=Math.max(1,cell*.07),x=p.x+nx*d,y=p.y+ny*d;
      total+=Math.abs(lum(x+nx*delta,y+ny*delta)-lum(x-nx*delta,y-ny*delta));n++;
     }
     const score=n?total/n:0;if(Math.abs(off)<.001)base=score;if(score>bestScore){bestScore=score;best=off}
    }
    out.push(best);quality.push({base,best:bestScore});
+   if(line%3===0)await yieldToUi();
   }
   return {offsets:out,quality};
  };
- const rr=analyze("row",rows),cc=analyze("col",cols);
+ const rr=await analyze("row",rows),cc=await analyze("col",cols);
  gridRowOffsets=rr.offsets;gridColOffsets=cc.offsets;
  const all=[...rr.quality,...cc.quality],mean=all.reduce((s,q)=>s+q.best,0)/Math.max(1,all.length);
  const adjusted=all.filter((q,i)=>Math.abs((i<rr.quality.length?rr.offsets[i]:cc.offsets[i-rr.quality.length]))>.001).length;
  gridAnalysisStats={adjusted,mean};persistGridCalibration();drawGridOverlay();updateGridAnalysisUi();
- $("gridStatus").textContent="تحلیل کمکی تمام شد. خطوط پیشنهادی با جابه‌جایی محدود روی تصویر نمایش داده شدند؛ حتماً آن‌ها را با خطوط واقعی نقشه مقایسه کن.";
+ $("gridStatus").textContent="تحلیل کمکی تمام شد. خطوط پیشنهادی با جابه‌جایی محدود روی تصویر نمایش داده شدند؛ آن‌ها را با خطوط واقعی نقشه مقایسه کن.";
 }
 $("analyzeGridEdges").addEventListener("click",analyzeGridEdges);
 $("clearGridAdjustments").addEventListener("click",()=>{
@@ -408,31 +408,45 @@ function quadIsValid(points,width,height){
  return Math.abs(area)>width*height*.002;
 }
 function gridQuadIsValid(points){return !!gridImage&&quadIsValid(points,gridImage.naturalWidth,gridImage.naturalHeight)}
-async function waitForGridImage(timeoutMs=10000){
- const started=Date.now();
- while(Date.now()-started<timeoutMs){
-  if(gridImage&&gridImage.complete&&gridImage.naturalWidth&&gridImageSource===state.image)return gridImage;
-  await new Promise(resolve=>setTimeout(resolve,80));
+async function waitForGridImage(timeoutMs=15000){
+ if(!state.image)throw Error("ابتدا تصویر نقشه را ذخیره کن.");
+ if(!gridImage||gridImageSource!==state.image){
+  gridImageSource=state.image;gridImage=new Image();const image=gridImage;
+  await new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>reject(Error("آماده‌سازی تصویر شبکه بیش از حد طول کشید؛ دوباره تلاش کن.")),timeoutMs);
+   image.onload=()=>{clearTimeout(timer);resolve()};
+   image.onerror=()=>{clearTimeout(timer);reject(Error("تصویر ذخیره‌شده برای تحلیل باز نشد."))};
+   image.src=state.image;
+  });
  }
- throw Error("آماده‌سازی تصویر شبکه بیش از حد طول کشید؛ دوباره تلاش کن.");
+ if(!gridImage.complete||!gridImage.naturalWidth)throw Error("تصویر شبکه هنوز آماده نیست.");
+ return gridImage;
 }
+let smartSetupRunning=false;
 async function runSmartSetup(){
  const button=$("smartSetup"),status=$("smartSetupStatus");
+ if(smartSetupRunning)return;
  if(!sourceImage||!sourceImage.naturalWidth){status.textContent="ابتدا عکس نقشه را از دوربین یا گالری انتخاب کن.";return}
- button.disabled=true;button.textContent="در حال تنظیم خودکار…";status.textContent="در حال ذخیره تصویر و آماده‌سازی محدوده و خطوط پیشنهادی…";
+ smartSetupRunning=true;button.setAttribute("aria-busy","true");button.classList.add("is-running");button.textContent="در حال تنظیم خودکار…";status.textContent="مرحله ۱ از ۳: ذخیره و آماده‌سازی عکس…";
  try{
   const saved=await saveCurrentMap();
-  if(!saved)throw Error("ذخیره اولیه تصویر انجام نشد.");
+  if(!saved)throw Error("ذخیره اولیه تصویر انجام نشد؛ پیام وضعیت نقشه را بررسی کن.");
+  status.textContent="مرحله ۲ از ۳: آماده‌سازی تصویر برای تحلیل…";
   await waitForGridImage();
-  const w=gridImage.naturalWidth,h=gridImage.naturalHeight,margin=Math.max(1,Math.round(Math.min(w,h)*.006));
+  const w=gridImage.naturalWidth,h=gridImage.naturalHeight,margin=Math.max(1,Math.round(Math.min(w,h)*.003));
   const proposed=[{x:margin,y:margin},{x:w-1-margin,y:margin},{x:w-1-margin,y:h-1-margin},{x:margin,y:h-1-margin}];
   if(!gridQuadIsValid(proposed))throw Error("ابعاد تصویر برای ساخت محدوده پیشنهادی کافی نیست.");
   gridCorners=proposed;gridPickMode=false;gridRowOffsets=[];gridColOffsets=[];gridAnalysisStats=null;
-  analyzeGridEdges();persistGridCalibration();drawGridOverlay();
-  status.textContent="تنظیم اولیه انجام شد و نقشه ذخیره شد. در این نسخه محدوده از قاب عکس برآورد می‌شود و خطوط شبکه پیشنهاد می‌شوند؛ تشخیص واقعی گوشه‌های فرش و صاف‌کردن خودکار پرسپکتیو هنوز به مدل بینایی نیاز دارد. اگر عکس کج است یا حاشیه دارد، فقط همان قسمت را از «اصلاح دستی» تنظیم کن.";
+  drawGridOverlay();
+  status.textContent="مرحله ۳ از ۳: بررسی خطوط تصویر؛ ممکن است روی گوشی ضعیف کمی زمان ببرد…";
+  await analyzeGridEdges();
+  persistGridCalibration();drawGridOverlay();
+  status.textContent="آماده‌سازی اولیه تمام شد. قاب فعلی از محدوده عکس برآورد شده؛ این مرحله هنوز تشخیص هوشمند واقعی گوشه‌های قالی یا صاف‌کردن خمیدگی نیست. اگر قاب یا خطوط دقیق نیستند، فقط همان قسمت را از اصلاح دستی تغییر بده.";
  }catch(error){
-  status.textContent="تنظیم خودکار کامل نشد: "+(error?.message||"خطای ناشناخته")+". تصویر اصلی حفظ شده؛ می‌توانی از اصلاح دستی استفاده کنی.";
- }finally{button.disabled=false;button.textContent="✦ تنظیم خودکار نقشه"}
+  status.textContent="تنظیم خودکار کامل نشد: "+(error?.message||"خطای ناشناخته")+". عکس اصلی حفظ شده؛ دوباره تلاش کن یا از اصلاح دستی استفاده کن.";
+ }finally{
+  smartSetupRunning=false;button.removeAttribute("aria-busy");button.classList.remove("is-running");button.textContent="✦ تنظیم خودکار نقشه";
+ }
 }
 function initGridTool(){
  const box=$("gridTool");if(!box)return;updateGridAnalysisUi();
