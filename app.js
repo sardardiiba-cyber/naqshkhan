@@ -198,7 +198,7 @@ function loadSelectedImage(e){
  const f=e.target.files?.[0];if(!f)return;
  if(!f.type.startsWith("image/")){notify("لطفاً یک فایل تصویری انتخاب کن.");return}
  const loadToken=++imageLoadToken,mapId=state.mapId,pendingSave=flushMapPersistence();
- $("saveMap").disabled=true;
+ $("saveMap").disabled=true;$("smartSetup").disabled=true;
  pendingSave.then(()=>{
   if(loadToken!==imageLoadToken||state.mapId!==mapId)return;
   let imageUrl;
@@ -1051,7 +1051,7 @@ async function openSavedMap(id){
    drawImage();
    try{originalImageBlob=await getOriginalImage(mapIdForMap)}catch(e){originalImageBlob=null}
    if(token!==mapOpenToken||state.mapId!==mapIdForMap)return;
-   $("saveMap").disabled=false;updateImageComparison();updateReaderMap();
+   $("saveMap").disabled=false;$("smartSetup").disabled=false;updateImageComparison();updateReaderMap();
    gridCorners=Array.isArray(state.gridCorners)?state.gridCorners.map(p=>({x:p.x,y:p.y})):[];
    gridRowOffsets=Array.isArray(state.gridRowOffsets)?[...state.gridRowOffsets]:[];
    gridColOffsets=Array.isArray(state.gridColOffsets)?[...state.gridColOffsets]:[];
@@ -1062,7 +1062,7 @@ async function openSavedMap(id){
   sourceImage.src=imageForMap;
  }else{
   sourceImage=null;originalImageBlob=null;
-  $("empty").classList.remove("hidden");$("imageArea").classList.add("hidden");$("saveMap").disabled=true;
+  $("empty").classList.remove("hidden");$("imageArea").classList.add("hidden");$("saveMap").disabled=true;$("smartSetup").disabled=true;
  }
  try{localStorage.setItem("naqshkhan-state",JSON.stringify(state))}catch(e){notify("نقشه باز شد؛ اما ذخیره سریع وضعیت در مرورگر به‌دلیل کمبود فضا ممکن نشد.")}
  notify("نقشه «"+(state.mapName||"بدون نام")+"» باز شد.");
