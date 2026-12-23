@@ -6,7 +6,7 @@ let gridImage=null,gridImageSource="",gridCorners=[],gridPickMode=false,gridRowO
 function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
 function notify(t){$("mapStatus").textContent=t}
 
-const ACCESS_PRODUCT="naqshkhan",ACCESS_TRIAL_MS=72*60*60*1000,ACCESS_PUBLIC_KEY="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEkViPWc3XUh01hVS3YTEyLDq5DebdSs3ykn+zE81oaGDtxW0qgRUe+NripEwcOeITnOp1dA3b882kiADQyBGzQ==";
+const ACCESS_PRODUCT="naqshkhan",ACCESS_TRIAL_MS=72*60*60*1000,ACCESS_PUBLIC_KEY="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEkViPWcU3XUh01hVS3YTEyLDq5DebdSs3ykn+zE81oaGDtxW0qgRUe+NripEwcOeITnOp1dA3b882kiADQyBGzQ==";
 let accessLocked=false,accessMode="trial",accessExpiry=null,accessTick=null;
 function base64UrlBytes(value){const s=value.replace(/-/g,"+").replace(/_/g,"/");const raw=atob(s+"=".repeat((4-s.length%4)%4));return Uint8Array.from(raw,c=>c.charCodeAt(0))}
 function base64UrlText(value){return new TextDecoder().decode(base64UrlBytes(value))}
