@@ -96,7 +96,7 @@ console.log("Regression checks passed: Persian voice commands and mirrored row s
 
 if (!html.includes('id="smartSetup"') || !html.includes('id="smartSetupStatus"')) throw new Error("One-tap smart setup UI is missing.");
 if (/<button[^>]*id="smartSetup"[^>]*disabled/i.test(html)) throw new Error("Automatic setup button must not be disabled in the initial HTML.");
-if (!html.includes("نسخه ۸۶.۰۰۸")) throw new Error("Visible app version must be bumped.");
+if (!html.includes("نسخه ۸۶.۰۱۰")) throw new Error("Visible app version must be bumped.");
 if (!app.includes('register("./sw.js?v=86.010",{updateViaCache:"none"})')) throw new Error("Service worker update URL must be cache-busted.");
 if (html.indexOf('id="smartSetup"') > html.indexOf('id="rectifyImage"')) throw new Error("The automatic setup action must appear before manual perspective controls.");
 if (!html.includes("اصلاح دستی عکس، کجی و برش (فقط در صورت نیاز)")) throw new Error("Manual image controls should be collapsed under an optional section.");
