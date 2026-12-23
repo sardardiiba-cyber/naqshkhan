@@ -270,3 +270,7 @@ footer{text-align:center;color:#8b8e82;font-size:10px;padding:22px 12px 28px;bor
 /* The primary action must remain visibly active whenever the image panel is shown. */
 .smart-setup-primary #smartSetup:not(:disabled){opacity:1;filter:none;cursor:pointer;background:var(--forest);color:#fffdf6;border-color:var(--forest)}
 .smart-setup-primary #smartSetup:disabled{opacity:.72;cursor:progress}
+
+/* Responsive automatic-analysis state for low-end phones. */
+.smart-setup-primary #smartSetup.is-running{opacity:1;filter:none;cursor:progress;background:#365b46;color:#fffdf6}
+.smart-setup-primary #smartSetup[aria-busy="true"]{outline:2px solid #c9ad72;outline-offset:2px}
