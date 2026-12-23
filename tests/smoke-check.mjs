@@ -39,7 +39,7 @@ if (!app.includes("ACCESS_TRIAL_MS=72*60*60*1000")) throw new Error("72-hour tri
 if (!app.includes("crypto.subtle.verify")) throw new Error("Signed license verification is missing.");
 if (!app.includes("backupBeforeLock")) throw new Error("Backup access after trial expiry is missing.");
 if (!app.includes('main.inert=false;$("export").click();main.inert=accessLocked')) throw new Error("Backup export must remain available after trial expiry.");
-if (!sw.includes("naqshkhan-v86.003")) throw new Error("Service worker cache version is not 86.003.");
+if (!sw.includes("naqshkhan-v86.004")) throw new Error("Service worker cache version is not 86.003.");
 
 
 // Regression tests for Persian voice-command parsing.
@@ -73,6 +73,12 @@ for (const [phrase, expected] of voiceCases) {
 if (parser.commandMatches("سلام، حالت چطوره؟").length) throw new Error("Unrelated speech must not trigger a voice command.");
 if (parser.normalizeVoiceText("ك ي ۱۲") !== "ک ی 12") throw new Error("Persian/Arabic character normalization failed.");
 if (voiceParser("حرکت").commandMatches("حرکت").at(0)?.type !== "next") throw new Error("Custom next-word command failed.");
+const multiParser = voiceParser();
+const multi = multiParser.commandMatches("بعدی، بعدی، تکرار، توقف").map((hit) => hit.type);
+if (multi.join(",") !== "next,next,repeat,pause") throw new Error("Multiple voice commands in one phrase were not preserved: " + multi.join(","));
+const overlap = multiParser.commandMatches("خانه بعدی، ردیف بعدی، خانه قبلی").map((hit) => hit.type);
+if (overlap.join(",") !== "next,nextRow,prev") throw new Error("Overlapping voice-command phrases were duplicated: " + overlap.join(","));
+
 
 // Regression tests for mirrored half-row sequence boundaries.
 const sequenceSource = app.slice(app.indexOf("function fullSequence("), app.indexOf("function colorByCode("));
