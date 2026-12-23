@@ -30,3 +30,6 @@ for (const asset of assets) {
 }
 
 console.log("Smoke checks passed: JavaScript syntax, HTML IDs, manifest, and offline assets.");
+
+if (!app.includes("commandEpoch!==voiceCommandEpoch")) throw new Error("Queued voice commands are not invalidated after a command starts.");
+if (!app.includes("voiceCommandEpoch++")) throw new Error("Voice command epoch is not advanced to invalidate stale commands.");
