@@ -26,13 +26,16 @@
 <div class="notice">اصلاح پرسپکتیو با تعیین چهار گوشه روی دستگاه انجام می‌شود. تشخیص هوشمند خودکار رنگ و شبکه هنوز به مدل بینایی ماشین و سرویس پردازش نیاز دارد؛ نمونه‌برداری فعلی نتیجه کمکی می‌دهد و باید بازبینی شود.</div>
 <button id="saveMap" class="primary wide" disabled>ذخیره نقشه و تنظیمات</button><p id="mapStatus" class="status"></p>
 <div id="gridTool" class="grid-tool hidden">
- <div class="grid-tool-head"><div><h3>تنظیم شبکه روی نقشه</h3><p>چهار گوشه محدوده بافت را به‌ترتیب مشخص کن تا خطوط راهنمای ردیف و خانه روی تصویر قرار بگیرند.</p></div><span class="pill">پیش‌نمایش</span></div>
- <div class="grid-tool-actions"><button id="pickGridCorners" class="secondary" type="button">تعیین چهار گوشه محدوده</button><button id="resetGridCorners" class="secondary" type="button">پاک‌کردن نقاط</button></div>
- <div class="grid-tool-actions"><button id="analyzeGridEdges" class="primary" type="button" disabled>تحلیل تصویر و پیشنهاد اصلاح خطوط</button><button id="clearGridAdjustments" class="secondary" type="button" disabled>بازگشت به شبکه اولیه</button></div>
- <div class="grid-analysis" id="gridAnalysis" aria-live="polite"><b>تحلیل تصویر هنوز انجام نشده است.</b><span>پس از تعیین چهار گوشه، می‌توانی خطوط را با بررسی اختلاف روشنایی دو سوی هر خط به‌صورت کمکی تنظیم کنی.</span></div>
- <canvas id="gridCanvas" class="grid-canvas" aria-label="تصویر نقشه برای تعیین محدوده شبکه"></canvas>
+ <div class="grid-tool-head"><div><h3>تنظیم هوشمند نقشه</h3><p>ابتدا پیشنهاد خودکار را امتحان کن؛ فقط اگر بخشی اشتباه بود، همان قسمت را دستی اصلاح کن.</p></div><span class="pill">آزمایشی</span></div>
+ <div class="smart-setup"><button id="smartSetup" class="primary wide" type="button" disabled>✦ تنظیم خودکار نقشه</button><p id="smartSetupStatus" aria-live="polite">پس از آماده‌شدن تصویر، با یک لمس پیشنهاد اولیه محدوده و خطوط را دریافت کن.</p><small>این نسخه آزمایشی از تحلیل تصویری روی گوشی استفاده می‌کند؛ هنوز مدل آموزش‌دیده هوش مصنوعی به آن متصل نشده است. نتیجه را پیش از تأیید بررسی کن.</small></div>
+ <div class="grid-analysis" id="gridAnalysis" aria-live="polite"><b>هنوز تحلیلی انجام نشده است.</b><span>پس از تنظیم خودکار، خطوط پیشنهادی روی تصویر نمایش داده می‌شوند.</span></div>
+ <canvas id="gridCanvas" class="grid-canvas" aria-label="پیش‌نمایش شبکه پیشنهادی روی تصویر نقشه"></canvas>
  <div class="grid-tool-legend"><span><i class="legend-row"></i> خطوط ردیف</span><span><i class="legend-col"></i> خطوط خانه</span></div>
- <p class="grid-caution">هر گوشه را ابتدا تقریبی لمس کن؛ سپس با ذره‌بین و کلیدهای حرکت آن را دقیق کن و جداگانه تأیید کن.</p><p id="gridStatus" class="map-note" aria-live="polite">پس از ذخیره نقشه، برای شروع چهار گوشه محدوده بافت را مشخص کن.</p>
+ <details class="advanced-tools"><summary>تنظیم دستی و ابزارهای پیشرفته</summary>
+  <div class="grid-tool-actions"><button id="pickGridCorners" class="secondary" type="button">تعیین یا اصلاح چهار گوشه</button><button id="resetGridCorners" class="secondary" type="button">پاک‌کردن نقاط</button></div>
+  <div class="grid-tool-actions"><button id="analyzeGridEdges" class="secondary" type="button" disabled>تحلیل دوباره خطوط</button><button id="clearGridAdjustments" class="secondary" type="button" disabled>بازگشت به شبکه اولیه</button></div>
+  <p class="grid-caution">برای اصلاح دستی، چهار گوشه محدوده بافت را به‌ترتیب انتخاب کن؛ هر نقطه را با ذره‌بین و کلیدهای حرکت دقیق و تأیید کن.</p>
+ </details><p id="gridStatus" class="map-note" aria-live="polite">پس از ذخیره نقشه، برای شروع چهار گوشه محدوده بافت را مشخص کن.</p>
  <small class="grid-caution">این ابزار فعلاً شبکه منظم پیشنهادی را بین چهار نقطه رسم می‌کند؛ خطوط واقعی را با هوش مصنوعی تشخیص نمی‌دهد و برای نقشه‌های دارای انحنا یا خانه‌های نامنظم باید بعداً اصلاح دقیق‌تری اضافه شود.</small>
 </div>
 </section>
@@ -80,5 +83,5 @@
   <small>کلید معتبر با امضای دیجیتال بررسی می‌شود؛ هیچ پرداخت یا ثبت‌نامی داخل برنامه انجام نمی‌شود.</small>
  </div>
 </div>
-<footer>نقشه‌خوان قالی · ابزار کارگاه قالی‌بافی · نسخه ۸۶.۰۰۴</footer><script src="app.js"></script>
+<footer>نقشه‌خوان قالی · ابزار کارگاه قالی‌بافی · نسخه ۸۶.۰۰۵</footer><script src="app.js"></script>
 </body></html>
