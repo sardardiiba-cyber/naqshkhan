@@ -198,7 +198,7 @@ function loadSelectedImage(e){
  const f=e.target.files?.[0];if(!f)return;
  if(!f.type.startsWith("image/")){notify("لطفاً یک فایل تصویری انتخاب کن.");return}
  const loadToken=++imageLoadToken,mapId=state.mapId,pendingSave=flushMapPersistence();
- $("saveMap").disabled=true;$("smartSetup").disabled=true;
+ $("saveMap").disabled=true;
  pendingSave.then(()=>{
   if(loadToken!==imageLoadToken||state.mapId!==mapId)return;
   let imageUrl;
@@ -209,7 +209,7 @@ function loadSelectedImage(e){
    if(loadToken!==imageLoadToken||state.mapId!==mapId)return;
    sourceImage=image;resetTransientMapTools();$("gridTool").classList.add("hidden");
    originalImageBlob=f;state.image=null;state.originalImageAvailable=false;
-   $("empty").classList.add("hidden");$("imageArea").classList.remove("hidden");$("saveMap").disabled=false;$("smartSetup").disabled=false;
+   $("empty").classList.add("hidden");$("imageArea").classList.remove("hidden");$("saveMap").disabled=false;
    ["cropX","cropY"].forEach(id=>$(id).value=0);["cropR","cropB"].forEach(id=>$(id).value=100);
    drawImage();updateImageComparison();
    notify("تصویر «"+f.name+"» آماده شد؛ با زدن «ذخیره نقشه»، عکس و نسخه اصلی آن ثبت می‌شوند.");
@@ -1051,7 +1051,7 @@ async function openSavedMap(id){
    drawImage();
    try{originalImageBlob=await getOriginalImage(mapIdForMap)}catch(e){originalImageBlob=null}
    if(token!==mapOpenToken||state.mapId!==mapIdForMap)return;
-   $("saveMap").disabled=false;$("smartSetup").disabled=false;updateImageComparison();updateReaderMap();
+   $("saveMap").disabled=false;updateImageComparison();updateReaderMap();
    gridCorners=Array.isArray(state.gridCorners)?state.gridCorners.map(p=>({x:p.x,y:p.y})):[];
    gridRowOffsets=Array.isArray(state.gridRowOffsets)?[...state.gridRowOffsets]:[];
    gridColOffsets=Array.isArray(state.gridColOffsets)?[...state.gridColOffsets]:[];
@@ -1062,7 +1062,7 @@ async function openSavedMap(id){
   sourceImage.src=imageForMap;
  }else{
   sourceImage=null;originalImageBlob=null;
-  $("empty").classList.remove("hidden");$("imageArea").classList.add("hidden");$("saveMap").disabled=true;$("smartSetup").disabled=true;
+  $("empty").classList.remove("hidden");$("imageArea").classList.add("hidden");$("saveMap").disabled=true;
  }
  try{localStorage.setItem("naqshkhan-state",JSON.stringify(state))}catch(e){notify("نقشه باز شد؛ اما ذخیره سریع وضعیت در مرورگر به‌دلیل کمبود فضا ممکن نشد.")}
  notify("نقشه «"+(state.mapName||"بدون نام")+"» باز شد.");
@@ -1071,6 +1071,6 @@ $("newMap").onclick=async()=>{try{await flushMapPersistence()}catch(e){notify("�
 $("mapLibrary").onchange=e=>openSavedMap(e.target.value).catch(()=>notify("بازکردن نقشه ذخیره‌شده ممکن نشد."));
 
 try{let saved=JSON.parse(localStorage.getItem("naqshkhan-state")||"null");if(saved){Object.assign(state,saved);if(!saved.mapId)state.mapId="map-legacy";if(saved.colors){colors=saved.colors;renderColors()}if(saved.sequence)$("sequence").value=saved.sequence;if(saved.readMode)$("readMode").value=saved.readMode;if(saved.direction)$("direction").value=saved.direction;if(saved.index!==undefined)index=saved.index;if(Array.isArray(saved.completedRows))state.completedRows=saved.completedRows;if(saved.groupMode&&$("groupMode"))$("groupMode").value=saved.groupMode;if(saved.groupSize&&$("groupSize"))$("groupSize").value=saved.groupSize;if(saved.groupMode&&$("groupMode"))$("groupMode").value=saved.groupMode;if(saved.groupSize&&$("groupSize"))$("groupSize").value=saved.groupSize;$("rows").value=state.rows;$("halfCols").value=state.halfCols;$("rowNo").value=state.row||1;if(state.image){sourceImage=new Image();sourceImage.onload=async()=>{$("empty").classList.add("hidden");$("imageArea").classList.remove("hidden");$("saveMap").disabled=true;let c=$("canvas");c.width=sourceImage.naturalWidth;c.height=sourceImage.naturalHeight;c.getContext("2d").drawImage(sourceImage,0,0);updateReaderMap();try{originalImageBlob=await getOriginalImage(state.mapId)}catch(e){originalImageBlob=null}$("saveMap").disabled=false;updateImageComparison();gridCorners=Array.isArray(state.gridCorners)?state.gridCorners.map(p=>({x:p.x,y:p.y})):[];gridRowOffsets=Array.isArray(state.gridRowOffsets)?[...state.gridRowOffsets]:[];gridColOffsets=Array.isArray(state.gridColOffsets)?[...state.gridColOffsets]:[];updateGridAnalysisUi();initGridTool()};sourceImage.src=state.image};$("mapName").value=state.mapName||"";notify("اطلاعات ذخیره‌شده بازیابی شد.")}}catch(e){} refreshMapList().catch(()=>{});
-if("serviceWorker"in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(()=>$("offlineState").textContent="آماده").catch(()=>$("offlineState").textContent="نیازمند میزبانی HTTPS"))}
+if("serviceWorker"in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=86.008",{updateViaCache:"none"}).then(()=>$("offlineState").textContent="آماده").catch(()=>$("offlineState").textContent="نیازمند میزبانی HTTPS"))}
 
 initAccessControl();
