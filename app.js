@@ -427,23 +427,40 @@ async function runSmartSetup(){
  const button=$("smartSetup"),status=$("smartSetupStatus");
  if(smartSetupRunning)return;
  if(!sourceImage||!sourceImage.naturalWidth){status.textContent="ابتدا عکس نقشه را از دوربین یا گالری انتخاب کن.";return}
- smartSetupRunning=true;button.setAttribute("aria-busy","true");button.classList.add("is-running");button.textContent="در حال تنظیم خودکار…";status.textContent="مرحله ۱ از ۳: ذخیره و آماده‌سازی عکس…";
+ smartSetupRunning=true;button.setAttribute("aria-busy","true");button.classList.add("is-running");button.textContent="در حال تنظیم خودکار…";
  try{
+  status.textContent="مرحله ۱ از ۴: تحلیل سبک تصویر و بهبود نور و وضوح…";
+  if(!window.NaqshKhanVision)throw Error("موتور آفلاین تصویر بارگذاری نشده است؛ صفحه را یک بار تازه‌سازی کن.");
+  const sourceW=sourceImage.naturalWidth,sourceH=sourceImage.naturalHeight;
+  const vision=await window.NaqshKhanVision.analyze(sourceImage,{maxSide:1150});
+  // Apply enhancement only when it does not downscale the original; preserve full resolution on large photos.
+  if(vision.enhancedDataUrl){
+   const enhancedImage=new Image();
+   await new Promise((resolve,reject)=>{enhancedImage.onload=resolve;enhancedImage.onerror=()=>reject(Error("پیش‌نمایش بهبود تصویر ساخته نشد."));enhancedImage.src=vision.enhancedDataUrl});
+   sourceImage=enhancedImage;drawImage();updateImageComparison();
+  }
+  status.textContent="مرحله ۲ از ۴: ذخیره نسخه پردازش‌شده و حفظ تصویر اصلی…";
   const saved=await saveCurrentMap();
-  if(!saved)throw Error("ذخیره اولیه تصویر انجام نشد؛ پیام وضعیت نقشه را بررسی کن.");
-  status.textContent="مرحله ۲ از ۳: آماده‌سازی تصویر برای تحلیل…";
+  if(!saved)throw Error("ذخیره تصویر انجام نشد؛ تصویر اصلی همچنان حفظ شده است.");
+  status.textContent="مرحله ۳ از ۴: تعیین محدوده پیشنهادی نقشه…";
   await waitForGridImage();
-  const w=gridImage.naturalWidth,h=gridImage.naturalHeight,margin=Math.max(1,Math.round(Math.min(w,h)*.003));
-  const proposed=[{x:margin,y:margin},{x:w-1-margin,y:margin},{x:w-1-margin,y:h-1-margin},{x:margin,y:h-1-margin}];
-  if(!gridQuadIsValid(proposed))throw Error("ابعاد تصویر برای ساخت محدوده پیشنهادی کافی نیست.");
-  gridCorners=proposed;gridPickMode=false;gridRowOffsets=[];gridColOffsets=[];gridAnalysisStats=null;
-  drawGridOverlay();
-  status.textContent="مرحله ۳ از ۳: بررسی خطوط تصویر؛ ممکن است روی گوشی ضعیف کمی زمان ببرد…";
+  gridRowOffsets=[];gridColOffsets=[];gridAnalysisStats=null;gridPickMode=false;
+  const sx=gridImage.naturalWidth/sourceW,sy=gridImage.naturalHeight/sourceH;
+  const proposed=vision.corners?.map(p=>({x:p.x*sx,y:p.y*sy}))||[];
+  const reliable=proposed.length===4&&vision.confidence>=.62&&gridQuadIsValid(proposed);
+  gridCorners=reliable?proposed:[];
+  drawGridOverlay();updateGridAnalysisUi();
+  if(!reliable){
+   persistGridCalibration();
+   status.textContent="بهبود تصویر انجام شد، اما مرز واقعی خانه‌های قالی با اطمینان کافی از عکس جدا نشد. برای جلوگیری از برش اشتباه، برنامه حدس نزده است؛ چهار گوشه محدوده بافت را با ابزار «تعیین چهار گوشه» مشخص کن. تصویر اصلی محفوظ است.";
+   return;
+  }
+  status.textContent="مرحله ۴ از ۴: تحلیل خطوط و آماده‌سازی شبکه…";
   await analyzeGridEdges();
   persistGridCalibration();drawGridOverlay();
-  status.textContent="آماده‌سازی اولیه تمام شد. قاب فعلی از محدوده عکس برآورد شده؛ این مرحله هنوز تشخیص هوشمند واقعی گوشه‌های قالی یا صاف‌کردن خمیدگی نیست. اگر قاب یا خطوط دقیق نیستند، فقط همان قسمت را از اصلاح دستی تغییر بده.";
+  status.textContent="تحلیل اولیه کامل شد. محدوده و خطوط پیشنهادی را با مرز واقعی خانه‌ها مقایسه کن؛ اگر حتی یک ضلع اشتباه است، چهار گوشه را دستی اصلاح کن. تصویر اصلی برای بازگشت حفظ شده است.";
  }catch(error){
-  status.textContent="تنظیم خودکار کامل نشد: "+(error?.message||"خطای ناشناخته")+". عکس اصلی حفظ شده؛ دوباره تلاش کن یا از اصلاح دستی استفاده کن.";
+  status.textContent="تنظیم هوشمند کامل نشد: "+(error?.message||"خطای ناشناخته")+". تصویر اصلی حفظ شده؛ دوباره تلاش کن یا از اصلاح دستی استفاده کن.";
  }finally{
   smartSetupRunning=false;button.removeAttribute("aria-busy");button.classList.remove("is-running");button.textContent="✦ تنظیم خودکار نقشه";
  }
