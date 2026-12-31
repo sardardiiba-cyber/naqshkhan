@@ -295,3 +295,6 @@ footer{text-align:center;color:#8b8e82;font-size:10px;padding:22px 12px 28px;bor
 .color-chart-head b{font-size:13px;color:var(--forest)}
 #colorChartCanvas{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;image-rendering:pixelated;background:#eee;border:1px solid #c9c1b2;border-radius:4px}
 .color-chart-tools>small{display:block;line-height:1.8;margin-top:8px;color:#6d6658}
+
+.auto-grid-detect-panel{margin:12px 0;padding:13px;border:1px solid #c9ad72;border-radius:8px;background:#f8f6ef}
+.auto-grid-detect-panel .auto-palette-head button{min-height:44px}
