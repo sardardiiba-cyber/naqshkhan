@@ -99,9 +99,9 @@ if (/<button[^>]*id="smartSetup"[^>]*disabled/i.test(html)) throw new Error("Aut
 if (!html.includes("نسخه ۸۶.۰۱۱")) throw new Error("Visible app version must be bumped.");
 if (!app.includes('register("./sw.js?v=86.011",{updateViaCache:"none"})')) throw new Error("Service worker update URL must be cache-busted.");
 const vision = fs.readFileSync("vision-engine.js", "utf8");
-if (!html.includes('src="vision-engine.js?v=86.011"') || !vision.includes("NaqshKhanVision") || !vision.includes("requiresManual")) throw new Error("Offline vision engine is not wired into the app.");
+if (!html.includes('src="vision-engine.js"') || !vision.includes("NaqshKhanVision") || !vision.includes("requiresManual")) throw new Error("Offline vision engine is not wired into the app.");
 if (!app.includes("NaqshKhanVision.analyze")) throw new Error("Automatic setup does not invoke offline vision analysis.");
-if (!sw.includes("./vision-engine.js?v=86.011")) throw new Error("Offline vision engine is missing from service-worker cache.");
+if (!sw.includes("./vision-engine.js")) throw new Error("Offline vision engine is missing from service-worker cache.");
 if (html.indexOf('id="smartSetup"') > html.indexOf('id="rectifyImage"')) throw new Error("The automatic setup action must appear before manual perspective controls.");
 if (!html.includes("اصلاح دستی عکس، کجی و برش (فقط در صورت نیاز)")) throw new Error("Manual image controls should be collapsed under an optional section.");
 if (!app.includes("async function analyzeGridEdges()") || !app.includes("await yieldToUi()")) throw new Error("Grid analysis must yield to the UI on slower phones.");
