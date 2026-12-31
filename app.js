@@ -400,6 +400,34 @@ function adjustedGridPoint(u,v){
  return gridBilinear(Math.max(0,Math.min(1,u+du)),Math.max(0,Math.min(1,v+dv)));
 }
 
+async function renderAutoColorChart(){
+ const data=state.autoColorGrid,canvas=$("colorChartCanvas"),button=$("exportColorChart");
+ if(!canvas||!button||!data||!Array.isArray(data.cells)||!Array.isArray(data.paletteCodes)||data.cells.length!==data.rows*data.cols){if(button)button.disabled=true;return}
+ const cellPx=Math.max(2,Math.min(8,Math.floor(1800/Math.max(data.rows,data.cols))));
+ canvas.width=data.cols*cellPx;canvas.height=data.rows*cellPx;
+ const ctx=canvas.getContext("2d",{alpha:false});ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
+ const palette=data.paletteCodes.map(code=>colorByCode(code).hex);
+ for(let row=0;row<data.rows;row++){
+  for(let col=0;col<data.cols;col++){
+   const k=data.cells[row*data.cols+col],hex=palette[k]||"#999999";
+   ctx.fillStyle=hex;ctx.fillRect(col*cellPx,row*cellPx,cellPx,cellPx);
+  }
+  if(row%35===0)await new Promise(resolve=>setTimeout(resolve,0));
+ }
+ if(cellPx>=4){
+  ctx.beginPath();ctx.strokeStyle="rgba(20,25,30,.32)";ctx.lineWidth=Math.max(.5,cellPx*.09);
+  for(let x=0;x<=data.cols;x++){const px=x*cellPx+.5;ctx.moveTo(px,0);ctx.lineTo(px,canvas.height)}
+  for(let y=0;y<=data.rows;y++){const py=y*cellPx+.5;ctx.moveTo(0,py);ctx.lineTo(canvas.width,py)}
+  ctx.stroke();
+ }
+ button.disabled=false;
+}
+$("exportColorChart").addEventListener("click",()=>{
+ const canvas=$("colorChartCanvas");if(!canvas.width||!canvas.height)return;
+ canvas.toBlob(blob=>{if(!blob){$("autoColorStatus").textContent="ساخت فایل تصویر ممکن نشد؛ فضای آزاد دستگاه را بررسی کن.";return}
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(state.mapName||"naqshkhan")+"-color-chart.png";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+ },"image/png");
+});
 function applyAutoGridRow(row){
  const data=state.autoColorGrid;if(!data||!Array.isArray(data.cells)||!Array.isArray(data.paletteCodes)||data.rows!==Math.max(1,Math.min(500,+$("rows").value||state.rows||1))||data.cols!==gridColumnCount())return false;
  const r=Math.max(1,Math.min(data.rows,Math.round(row||1)))-1,cols=data.cols;
@@ -447,6 +475,7 @@ async function runAutoColorDetection(){
   renderColors();applyAutoGridRow(+$("rowNo").value||1);
   const items=result.palette.map((p,i)=>'<span class="auto-color-chip"><i style="background:'+p.hex+'"></i><b>'+escapeHtml(colorByCode(paletteCodes[i]).name)+'</b><small>'+Math.round(p.share*1000)/10+'٪</small></span>');
   preview.innerHTML=items.join("");
+  await renderAutoColorChart();
   status.textContent="تشخیص تمام شد: "+result.palette.length+" رنگ غالب، "+(rows*cols).toLocaleString("fa-IR")+" خانه بررسی شد. میانگین اختلاف رنگی "+result.meanDeltaE.toFixed(1)+" و خانه‌های نیازمند بازبینی "+result.uncertain.toLocaleString("fa-IR")+" مورد. پالت و توالی ردیف "+$("rowNo").value+" به بخش نقشه‌خوان اضافه شد؛ نتیجه را بررسی و ذخیره کن.";
   persistReader();
  }catch(error){status.textContent="تشخیص خودکار انجام نشد: "+(error?.message||"خطای ناشناخته")+". شبکه و تعداد خانه‌ها را بررسی کن."}
@@ -649,8 +678,10 @@ function applyCellColor(code){
  if(first[target]===code){renderCellEditor();return}
  sequenceUndoStack.push({sequence:$("sequence").value,index:index,sampledCodes:[...sampledCodes],sampleGeometry:sampleGeometry.map(g=>({...g})),sampleQuality:sampleQuality.map(q=>q?({...q,sample:[...q.sample]}):q)});
  if(sequenceUndoStack.length>30)sequenceUndoStack.shift();
+ let autoCell=null;const auto=state.autoColorGrid;if(auto&&auto.rows&&auto.cols===gridColumnCount()){const row=Math.max(1,Math.min(auto.rows,+$("rowNo").value||1))-1,sourceCol=$("direction").value==="rtl"?auto.cols-1-target:target,cellIndex=row*auto.cols+sourceCol;if(cellIndex>=0&&cellIndex<auto.cells.length){autoCell={cellIndex,oldValue:auto.cells[cellIndex]};let paletteIndex=auto.paletteCodes.indexOf(code);if(paletteIndex<0){paletteIndex=auto.paletteCodes.length;auto.paletteCodes.push(code)}auto.cells[cellIndex]=paletteIndex}}
  first[target]=code;$("sequence").value=first.join(",");index=selectedCellIndex;
- renderSequence();renderCellEditor();
+ renderSequence();renderCellEditor();persistReader();
+ if(autoCell){sequenceUndoStack[sequenceUndoStack.length-1].autoCell=autoCell;renderAutoColorChart()}
  $("currentColor").textContent="خانه "+(selectedCellIndex+1)+" اصلاح شد: "+colorByCode(code).name;
 }
 $("sequencePreview").addEventListener("click",e=>{
@@ -668,7 +699,8 @@ $("resampleCellPoint").addEventListener("click",()=>{
 });
 $("undoCellEdit").addEventListener("click",()=>{
  const previous=sequenceUndoStack.pop();if(!previous)return;
- $("sequence").value=previous.sequence;index=previous.index;if(previous.sampledCodes)sampledCodes=[...previous.sampledCodes];if(previous.sampleGeometry)sampleGeometry=previous.sampleGeometry.map(g=>({...g}));if(previous.sampleQuality)sampleQuality=previous.sampleQuality.map(q=>q?({...q,sample:[...q.sample]}):q);renderSequence();renderCellEditor();renderSampleReview();drawSampleImage();
+ if(previous.autoCell&&state.autoColorGrid){state.autoColorGrid.cells[previous.autoCell.cellIndex]=previous.autoCell.oldValue;}
+ $("sequence").value=previous.sequence;index=previous.index;if(previous.sampledCodes)sampledCodes=[...previous.sampledCodes];if(previous.sampleGeometry)sampleGeometry=previous.sampleGeometry.map(g=>({...g}));if(previous.sampleQuality)sampleQuality=previous.sampleQuality.map(q=>q?({...q,sample:[...q.sample]}):q);renderSequence();renderCellEditor();renderSampleReview();drawSampleImage();renderAutoColorChart();persistReader();
  $("currentColor").textContent="آخرین اصلاح رنگ بازگردانده شد.";
 });
 function updateReaderMap(){let box=$("readerMap"),img=$("readerMapImage");if(!state.image){box.classList.add("hidden");return}if(img.dataset.loaded!=="yes"){img.src=state.image;img.dataset.loaded="yes"}box.classList.remove("hidden");let rows=Math.max(1,+state.rows||300),row=Math.min(rows,Math.max(1,+$("rowNo").value||1)),total=Math.max(1,fullSequence().length),cell=Math.min(total-1,Math.max(0,index));let band=$("rowBand"),marker=$("cellMarker");band.style.top=((row-1)/rows*100)+"%";band.style.height=(100/rows)+"%";let fromRight=$("direction").value!=="ltr";let cellWidth=100/total;marker.style.width=cellWidth+"%";marker.style.left=(fromRight?(100-(cell+1)*cellWidth):(cell*cellWidth))+"%";marker.style.top=((row-1)/rows*100)+"%";marker.style.height=(100/rows)+"%"}
@@ -1145,7 +1177,7 @@ async function openSavedMap(id){
    gridRowOffsets=Array.isArray(state.gridRowOffsets)?[...state.gridRowOffsets]:[];
    gridColOffsets=Array.isArray(state.gridColOffsets)?[...state.gridColOffsets]:[];
    gridAnalysisStats=state.gridAnalysisStats?({...state.gridAnalysisStats}):gridRowOffsets.length||gridColOffsets.length?{adjusted:gridRowOffsets.filter(v=>Math.abs(v)>.001).length+gridColOffsets.filter(v=>Math.abs(v)>.001).length,mean:null}:null;
-   updateGridAnalysisUi();initGridTool();
+   updateGridAnalysisUi();initGridTool();renderAutoColorChart();
   };
   sourceImage.onerror=()=>{if(token===mapOpenToken)$("mapStatus").textContent="تصویر این نقشه باز نشد؛ ممکن است فایل پشتیبان ناقص باشد."};
   sourceImage.src=imageForMap;
@@ -1159,7 +1191,7 @@ async function openSavedMap(id){
 $("newMap").onclick=async()=>{try{await flushMapPersistence()}catch(e){notify("نقشه جدید ساخته نشد؛ ذخیره نقشه قبلی ناموفق بود. ابتدا فضای ذخیره‌سازی دستگاه را بررسی کن.");return}++mapOpenToken;++imageLoadToken;stop();state.mapId="map-"+Date.now().toString(36);state.mapName="";state.image=null;state.originalImageAvailable=false;state.row=1;state.sequence="";state.index=0;state.completedRows=[];resetTransientMapTools();$("gridTool").classList.add("hidden");originalImageBlob=null;sourceImage=null;index=0;$("mapName").value="";$("sequence").value="";$("rowNo").value=1;$("empty").classList.remove("hidden");$("imageArea").classList.add("hidden");$("saveMap").disabled=true;renderSequence();refreshMapList();notify("نقشه جدید آماده است؛ تصویر را وارد کن.")};
 $("mapLibrary").onchange=e=>openSavedMap(e.target.value).catch(()=>notify("بازکردن نقشه ذخیره‌شده ممکن نشد."));
 
-try{let saved=JSON.parse(localStorage.getItem("naqshkhan-state")||"null");if(saved){Object.assign(state,saved);if(!saved.mapId)state.mapId="map-legacy";if(saved.colors){colors=saved.colors;renderColors()}if(saved.sequence)$("sequence").value=saved.sequence;if(saved.readMode)$("readMode").value=saved.readMode;if(saved.direction)$("direction").value=saved.direction;if(saved.index!==undefined)index=saved.index;if(Array.isArray(saved.completedRows))state.completedRows=saved.completedRows;if(saved.groupMode&&$("groupMode"))$("groupMode").value=saved.groupMode;if(saved.groupSize&&$("groupSize"))$("groupSize").value=saved.groupSize;if(saved.groupMode&&$("groupMode"))$("groupMode").value=saved.groupMode;if(saved.groupSize&&$("groupSize"))$("groupSize").value=saved.groupSize;$("rows").value=state.rows;$("halfCols").value=state.halfCols;$("rowNo").value=state.row||1;if(state.image){sourceImage=new Image();sourceImage.onload=async()=>{$("empty").classList.add("hidden");$("imageArea").classList.remove("hidden");$("saveMap").disabled=true;let c=$("canvas");c.width=sourceImage.naturalWidth;c.height=sourceImage.naturalHeight;c.getContext("2d").drawImage(sourceImage,0,0);updateReaderMap();try{originalImageBlob=await getOriginalImage(state.mapId)}catch(e){originalImageBlob=null}$("saveMap").disabled=false;updateImageComparison();gridCorners=Array.isArray(state.gridCorners)?state.gridCorners.map(p=>({x:p.x,y:p.y})):[];gridRowOffsets=Array.isArray(state.gridRowOffsets)?[...state.gridRowOffsets]:[];gridColOffsets=Array.isArray(state.gridColOffsets)?[...state.gridColOffsets]:[];updateGridAnalysisUi();initGridTool()};sourceImage.src=state.image};$("mapName").value=state.mapName||"";notify("اطلاعات ذخیره‌شده بازیابی شد.")}}catch(e){} refreshMapList().catch(()=>{});
+try{let saved=JSON.parse(localStorage.getItem("naqshkhan-state")||"null");if(saved){Object.assign(state,saved);if(!saved.mapId)state.mapId="map-legacy";if(saved.colors){colors=saved.colors;renderColors()}if(saved.sequence)$("sequence").value=saved.sequence;if(saved.readMode)$("readMode").value=saved.readMode;if(saved.direction)$("direction").value=saved.direction;if(saved.index!==undefined)index=saved.index;if(Array.isArray(saved.completedRows))state.completedRows=saved.completedRows;if(saved.groupMode&&$("groupMode"))$("groupMode").value=saved.groupMode;if(saved.groupSize&&$("groupSize"))$("groupSize").value=saved.groupSize;if(saved.groupMode&&$("groupMode"))$("groupMode").value=saved.groupMode;if(saved.groupSize&&$("groupSize"))$("groupSize").value=saved.groupSize;$("rows").value=state.rows;$("halfCols").value=state.halfCols;$("rowNo").value=state.row||1;if(state.image){sourceImage=new Image();sourceImage.onload=async()=>{$("empty").classList.add("hidden");$("imageArea").classList.remove("hidden");$("saveMap").disabled=true;let c=$("canvas");c.width=sourceImage.naturalWidth;c.height=sourceImage.naturalHeight;c.getContext("2d").drawImage(sourceImage,0,0);updateReaderMap();try{originalImageBlob=await getOriginalImage(state.mapId)}catch(e){originalImageBlob=null}$("saveMap").disabled=false;updateImageComparison();gridCorners=Array.isArray(state.gridCorners)?state.gridCorners.map(p=>({x:p.x,y:p.y})):[];gridRowOffsets=Array.isArray(state.gridRowOffsets)?[...state.gridRowOffsets]:[];gridColOffsets=Array.isArray(state.gridColOffsets)?[...state.gridColOffsets]:[];updateGridAnalysisUi();initGridTool();renderAutoColorChart()};sourceImage.src=state.image};$("mapName").value=state.mapName||"";notify("اطلاعات ذخیره‌شده بازیابی شد.")}}catch(e){} refreshMapList().catch(()=>{});
 if("serviceWorker"in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=86.013",{updateViaCache:"none"}).then(()=>$("offlineState").textContent="آماده").catch(()=>$("offlineState").textContent="نیازمند میزبانی HTTPS"))}
 
 initAccessControl();
