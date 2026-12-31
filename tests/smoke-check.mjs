@@ -39,7 +39,7 @@ if (!app.includes("ACCESS_TRIAL_MS=72*60*60*1000")) throw new Error("72-hour tri
 if (!app.includes("crypto.subtle.verify")) throw new Error("Signed license verification is missing.");
 if (!app.includes("backupBeforeLock")) throw new Error("Backup access after trial expiry is missing.");
 if (!app.includes('main.inert=false;$("export").click();main.inert=accessLocked')) throw new Error("Backup export must remain available after trial expiry.");
-if (!sw.includes("naqshkhan-v86.011")) throw new Error("Service worker cache version is not 86.011.");
+if (!sw.includes("naqshkhan-v86.012")) throw new Error("Service worker cache version is not 86.012.");
 
 
 // Regression tests for Persian voice-command parsing.
@@ -96,11 +96,15 @@ console.log("Regression checks passed: Persian voice commands and mirrored row s
 
 if (!html.includes('id="smartSetup"') || !html.includes('id="smartSetupStatus"')) throw new Error("One-tap smart setup UI is missing.");
 if (/<button[^>]*id="smartSetup"[^>]*disabled/i.test(html)) throw new Error("Automatic setup button must not be disabled in the initial HTML.");
-if (!html.includes("نسخه ۸۶.۰۱۱")) throw new Error("Visible app version must be bumped.");
-if (!app.includes('register("./sw.js?v=86.011",{updateViaCache:"none"})')) throw new Error("Service worker update URL must be cache-busted.");
+if (!html.includes("نسخه ۸۶.۰۱۲")) throw new Error("Visible app version must be bumped.");
+if (!app.includes('register("./sw.js?v=86.012",{updateViaCache:"none"})')) throw new Error("Service worker update URL must be cache-busted.");
 const vision = fs.readFileSync("vision-engine.js", "utf8");
 if (!html.includes('src="vision-engine.js"') || !vision.includes("NaqshKhanVision") || !vision.includes("requiresManual")) throw new Error("Offline vision engine is not wired into the app.");
 if (!app.includes("NaqshKhanVision.analyze")) throw new Error("Automatic setup does not invoke offline vision analysis.");
+new vm.Script(vision, { filename: "vision-engine.js" });
+if (!vision.includes("extractGridPalette") || !app.includes("NaqshKhanVision.extractGridPalette")) throw new Error("Automatic perceptual palette extraction is missing.");
+if (!html.includes('id="autoDetectColors"') || !html.includes('id="autoColorPreview"')) throw new Error("Automatic color detection UI is missing.");
+if (!app.includes("state.autoColorGrid") || !app.includes("applyAutoGridRow")) throw new Error("Detected cell colors are not connected to reader rows.");
 if (!sw.includes("./vision-engine.js")) throw new Error("Offline vision engine is missing from service-worker cache.");
 if (html.indexOf('id="smartSetup"') > html.indexOf('id="rectifyImage"')) throw new Error("The automatic setup action must appear before manual perspective controls.");
 if (!html.includes("اصلاح دستی عکس، کجی و برش (فقط در صورت نیاز)")) throw new Error("Manual image controls should be collapsed under an optional section.");
