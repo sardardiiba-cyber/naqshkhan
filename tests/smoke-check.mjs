@@ -96,9 +96,9 @@ console.log("Regression checks passed: Persian voice commands and mirrored row s
 
 if (!html.includes('id="smartSetup"') || !html.includes('id="smartSetupStatus"')) throw new Error("One-tap smart setup UI is missing.");
 if (/<button[^>]*id="smartSetup"[^>]*disabled/i.test(html)) throw new Error("Automatic setup button must not be disabled in the initial HTML.");
-if (!html.includes("نسخه ۸۶.۰۱۰")) throw new Error("Visible app version must be bumped.");
+if (!html.includes("نسخه ۸۶.۰۱۱")) throw new Error("Visible app version must be bumped.");
 if (!app.includes('register("./sw.js?v=86.011",{updateViaCache:"none"})')) throw new Error("Service worker update URL must be cache-busted.");
-const vision = read("vision-engine.js");
+const vision = fs.readFileSync("vision-engine.js", "utf8");
 if (!html.includes('src="vision-engine.js?v=86.011"') || !vision.includes("NaqshKhanVision") || !vision.includes("requiresManual")) throw new Error("Offline vision engine is not wired into the app.");
 if (!app.includes("NaqshKhanVision.analyze")) throw new Error("Automatic setup does not invoke offline vision analysis.");
 if (!sw.includes("./vision-engine.js?v=86.011")) throw new Error("Offline vision engine is missing from service-worker cache.");
