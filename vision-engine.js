@@ -76,55 +76,55 @@
   const maxSide=clamp(options.maxSide||1150,480,1500),scale=Math.min(1,maxSide/Math.max(image.naturalWidth,image.naturalHeight));
   const w=Math.max(1,Math.round(image.naturalWidth*scale)),h=Math.max(1,Math.round(image.naturalHeight*scale));
   const canvas=makeCanvas(w,h),ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(image,0,0,w,h);
-  const data=ctx.getImageData(0,0,w,h).data,points=[],labs=[],rgb=[];
-  const total=rows*cols,step=Math.max(1,Math.floor(total/120000));
-  function median(a){a.sort((x,y)=>x-y);return a[Math.floor(a.length/2)]||0}
+  const data=ctx.getImageData(0,0,w,h).data,total=rows*cols,labs=new Float32Array(total*3),rgb=new Uint8Array(total*3);
+  function median(a){a.sort((x,y)=>x-y);return a[4]||0}
   for(let row=0;row<rows;row++){
    for(let col=0;col<cols;col++){
-    const p=pointAt((col+.5)/cols,(row+.5)/rows),x=p.x*scale,y=p.y*scale;
-    const px=[],py=[],pz=[];
-    // Nine points inside the central 44% of a cell avoid most grid strokes and borders.
+    const cell=row*cols+col,px=[],py=[],pz=[];
     for(const oy of [-.22,0,.22])for(const ox of [-.22,0,.22]){
      const q=pointAt((col+.5+ox*.72)/cols,(row+.5+oy*.72)/rows),sx=clamp(Math.round(q.x*scale),0,w-1),sy=clamp(Math.round(q.y*scale),0,h-1),i=(sy*w+sx)*4;
      px.push(data[i]);py.push(data[i+1]);pz.push(data[i+2]);
     }
     const color=[median(px),median(py),median(pz)],lab=rgbToLab(...color);
-    rgb.push(color);labs.push(lab);points.push({row,col});
+    for(let j=0;j<3;j++){rgb[cell*3+j]=color[j];labs[cell*3+j]=lab[j]}
    }
-   if(row%8===0)await yieldUI();
+   if(row%6===0)await yieldUI();
   }
-  // Deterministic farthest-point seeding in perceptual Lab space, then compact k-means.
-  const centers=[labs[0]||[0,0,0]],maxColors=clamp(options.maxColors||18,2,24);
+  // Learn the palette from a bounded subset, then classify every cell.
+  const learnStep=Math.max(1,Math.ceil(total/30000)),learn=[];
+  for(let i=0;i<total;i+=learnStep)learn.push([labs[i*3],labs[i*3+1],labs[i*3+2]]);
+  const centers=[learn[0]||[0,0,0]],maxColors=clamp(options.maxColors||18,2,24);
   while(centers.length<maxColors){
    let farthest=-1,best=-1;
-   for(let i=0;i<labs.length;i++){
-    let d=Infinity;for(const center of centers)d=Math.min(d,labDist(labs[i],center));
+   for(let i=0;i<learn.length;i++){
+    let d=Infinity;for(const center of centers)d=Math.min(d,labDist(learn[i],center));
     if(d>best){best=d;farthest=i}
    }
    if(farthest<0||best<18*18)break;
-   centers.push([...labs[farthest]]);
+   centers.push([...learn[farthest]]);
   }
-  let assignment=new Uint8Array(labs.length);
-  for(let iter=0;iter<7;iter++){
+  for(let iter=0;iter<6;iter++){
    const sums=centers.map(()=>[0,0,0,0]);
-   for(let i=0;i<labs.length;i++){
-    let bi=0,bd=Infinity;for(let k=0;k<centers.length;k++){const d=labDist(labs[i],centers[k]);if(d<bd){bd=d;bi=k}}
-    assignment[i]=bi;const s=sums[bi];s[0]+=labs[i][0];s[1]+=labs[i][1];s[2]+=labs[i][2];s[3]++;
+   for(let i=0;i<learn.length;i++){
+    let bi=0,bd=Infinity;for(let k=0;k<centers.length;k++){const d=labDist(learn[i],centers[k]);if(d<bd){bd=d;bi=k}}
+    const s=sums[bi];s[0]+=learn[i][0];s[1]+=learn[i][1];s[2]+=learn[i][2];s[3]++;
    }
    for(let k=0;k<centers.length;k++)if(sums[k][3])centers[k]=sums[k].slice(0,3).map(v=>v/sums[k][3]);
-   if(iter===2||iter===5)await yieldUI();
+   if(iter===2)await yieldUI();
   }
-  const counts=centers.map(()=>0),sumRgb=centers.map(()=>[0,0,0]),distances=new Float32Array(labs.length);
-  for(let i=0;i<labs.length;i++){
-   const k=assignment[i];counts[k]++;for(let j=0;j<3;j++)sumRgb[k][j]+=rgb[i][j];distances[i]=Math.sqrt(labDist(labs[i],centers[k]));
+  const assignment=new Uint8Array(total),counts=centers.map(()=>0),sumRgb=centers.map(()=>[0,0,0]);let sumDistance=0,uncertain=0;
+  for(let i=0;i<total;i++){
+   const lab=[labs[i*3],labs[i*3+1],labs[i*3+2]];let bi=0,bd=Infinity,second=Infinity;
+   for(let k=0;k<centers.length;k++){const d=labDist(lab,centers[k]);if(d<bd){second=bd;bd=d;bi=k}else if(d<second)second=d}
+   assignment[i]=bi;counts[bi]++;for(let j=0;j<3;j++)sumRgb[bi][j]+=rgb[i*3+j];
+   const delta=Math.sqrt(bd);sumDistance+=delta;if(delta>18||Math.sqrt(second)-delta<3)uncertain++;
+   if(i%12000===0&&i>0)await yieldUI();
   }
-  const order=centers.map((_,i)=>i).filter(i=>counts[i]>0).sort((a,b)=>counts[b]-counts[a]);
-  const remap=new Uint8Array(centers.length);order.forEach((old,i)=>remap[old]=i);
-  const palette=order.map((old,i)=>({index:i,hex:"#"+sumRgb[old].map(v=>Math.round(v/counts[old]).toString(16).padStart(2,"0")).join(""),count:counts[old],share:counts[old]/labs.length}));
+  const order=centers.map((_,i)=>i).filter(i=>counts[i]>0).sort((a,b)=>counts[b]-counts[a]),remap=new Uint8Array(centers.length);
+  order.forEach((old,i)=>remap[old]=i);
+  const palette=order.map((old,i)=>({index:i,hex:"#"+sumRgb[old].map(v=>Math.round(v/counts[old]).toString(16).padStart(2,"0")).join(""),count:counts[old],share:counts[old]/total}));
   const cells=Array.from(assignment,k=>remap[k]);
-  let sum=0,uncertain=0;for(let i=0;i<distances.length;i++){sum+=distances[i];if(distances[i]>18)uncertain++}
-  return {rows,cols,palette,cells,meanDeltaE:sum/Math.max(1,distances.length),uncertain,scale,sourceWidth:image.naturalWidth,sourceHeight:image.naturalHeight};
+  return {rows,cols,palette,cells,meanDeltaE:sumDistance/Math.max(1,total),uncertain,scale,sourceWidth:image.naturalWidth,sourceHeight:image.naturalHeight};
  }
-
  root.NaqshKhanVision={version:"1.1.0",analyze,extractGridPalette};
 })(window);
