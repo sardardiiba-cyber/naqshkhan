@@ -45,6 +45,10 @@
  <div class="grid-analysis" id="gridAnalysis" aria-live="polite"><b>هنوز تحلیلی انجام نشده است.</b><span>پس از تنظیم خودکار، خطوط پیشنهادی روی تصویر نمایش داده می‌شوند.</span></div>
  <canvas id="gridCanvas" class="grid-canvas" aria-label="پیش‌نمایش شبکه پیشنهادی روی تصویر نقشه"></canvas>
  <div class="grid-tool-legend"><span><i class="legend-row"></i> خطوط ردیف</span><span><i class="legend-col"></i> خطوط خانه</span></div>
+ <div class="auto-grid-detect-panel">
+  <div class="auto-palette-head"><div><b>تشخیص خودکار تعداد خانه‌ها</b><p>فاصله تکرار خطوط عمودی و افقی در محدوده چهارگوش انتخاب‌شده بررسی می‌شود و تعداد تقریبی ستون‌ها و ردیف‌ها پیشنهاد می‌شود.</p></div><button id="autoDetectGridSize" class="secondary" type="button" disabled>تشخیص شبکه و تعداد خانه‌ها</button></div>
+  <p id="autoGridSizeStatus" class="map-note" aria-live="polite">ابتدا چهار گوشه محدوده واقعی خانه‌های قالی را مشخص کن.</p>
+ </div>
  <div class="auto-palette-panel">
   <div class="auto-palette-head"><div><b>تشخیص خودکار رنگ‌های نقشه</b><p>رنگ خانه‌ها از شبکهٔ تنظیم‌شده خوانده می‌شود، رنگ‌های نزدیک در فضای ادراکی Lab گروه‌بندی می‌شوند و پالت و توالی ردیف به بخش نقشه‌خوان افزوده می‌شود.</p></div><button id="autoDetectColors" class="primary" type="button" disabled>✦ تشخیص و افزودن رنگ‌ها</button></div>
   <p id="autoColorStatus" class="map-note" aria-live="polite">ابتدا چهار گوشه و تعداد ردیف و خانه‌ها را تنظیم کن.</p>
@@ -104,5 +108,5 @@
   <small>کلید معتبر با امضای دیجیتال بررسی می‌شود؛ هیچ پرداخت یا ثبت‌نامی داخل برنامه انجام نمی‌شود.</small>
  </div>
 </div>
-<footer>نقشه‌خوان قالی · ابزار کارگاه قالی‌بافی · نسخه ۸۶.۰۱۳</footer><script src="vision-engine.js"></script><script src="app.js"></script>
+<footer>نقشه‌خوان قالی · ابزار کارگاه قالی‌بافی · نسخه ۸۶.۰۱۴</footer><script src="vision-engine.js"></script><script src="app.js"></script>
 </body></html>
