@@ -422,8 +422,9 @@ async function runAutoGridSizeDetection(){
   persistGridCalibration();drawGridOverlay();persistReader();
   const score=Math.round(result.confidence*100);
   status.textContent=(result.requiresReview?"نیازمند بازبینی دستی — ":"پیشنهاد اولیه — ")+"شبکه: "+rows+" ردیف و "+cols+" ستون؛ فاصله خطوط تقریباً "+result.pitchX.toFixed(1)+" × "+result.pitchY.toFixed(1)+" پیکسل. اطمینان و سازگاری خطوط "+score+"٪. تخمین از چند ناحیه مستقل انجام شده است؛ این عدد تضمین صحت نیست. خطوط را با خانه‌های واقعی مقایسه کن و در صورت انطباق، تشخیص رنگ را اجرا کن.";
+  return {rows,cols,confidence:result.confidence,requiresReview:result.requiresReview};
   $("gridStatus").textContent="ابعاد پیشنهادی شبکه وارد شد. قبل از تشخیص رنگ، هم‌راستایی خطوط را بازبینی کن.";
- }catch(error){status.textContent="تشخیص خودکار شبکه ناموفق بود: "+(error?.message||"خطای ناشناخته")+". گوشه‌ها را دقیق‌تر انتخاب کن یا ابعاد را دستی تنظیم کن."}
+ }catch(error){status.textContent="تشخیص خودکار شبکه ناموفق بود: "+(error?.message||"خطای ناشناخته")+". گوشه‌ها را دقیق‌تر انتخاب کن یا ابعاد را دستی تنظیم کن.";return false}
  finally{button.disabled=gridCorners.length!==4||!gridImage;button.textContent="تشخیص شبکه و تعداد خانه‌ها"}
 }
 $("autoDetectGridSize").addEventListener("click",runAutoGridSizeDetection);
@@ -569,10 +570,10 @@ async function runSmartSetup(){
    status.textContent="بهبود تصویر انجام شد، اما مرز واقعی خانه‌های قالی با اطمینان کافی از عکس جدا نشد. برای جلوگیری از برش اشتباه، برنامه حدس نزده است؛ چهار گوشه محدوده بافت را با ابزار «تعیین چهار گوشه» مشخص کن. تصویر اصلی محفوظ است.";
    return;
   }
-  status.textContent="مرحله ۴ از ۴: تحلیل خطوط و آماده‌سازی شبکه…";
-  await analyzeGridEdges();
-  persistGridCalibration();drawGridOverlay();
-  status.textContent="تحلیل اولیه کامل شد. محدوده و خطوط پیشنهادی را با مرز واقعی خانه‌ها مقایسه کن؛ اگر حتی یک ضلع اشتباه است، چهار گوشه را دستی اصلاح کن. تصویر اصلی برای بازگشت حفظ شده است.";
+  status.textContent="مرحله ۴ از ۴: تخمین تعداد ردیف و ستون از چند ناحیه مستقل…";
+  const detected=await runAutoGridSizeDetection();
+  if(detected){await analyzeGridEdges();persistGridCalibration();drawGridOverlay();status.textContent="تنظیم اولیه انجام شد: "+detected.rows+" ردیف و "+detected.cols+" ستون پیشنهاد شد. اطمینان "+Math.round(detected.confidence*100)+"٪ است؛ شبکه را با خطوط واقعی تطبیق بده و سپس تشخیص رنگ را اجرا کن. تصویر اصلی حفظ شده است."}
+  else status.textContent="تصویر و محدوده پیشنهادی ذخیره شد، اما تعداد خانه‌ها قابل تشخیص مطمئن نبود. چهار گوشه یا ابعاد شبکه را دستی تنظیم کن؛ تصویر اصلی محفوظ است.";
  }catch(error){
   status.textContent="تنظیم هوشمند کامل نشد: "+(error?.message||"خطای ناشناخته")+". تصویر اصلی حفظ شده؛ دوباره تلاش کن یا از اصلاح دستی استفاده کن.";
  }finally{
