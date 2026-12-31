@@ -148,14 +148,21 @@
    if(y%80===0)await yieldUI();
   }
   function projection(periodAxis){
-   const n=periodAxis==="x"?w:h,m=periodAxis==="x"?h:w,a=new Float32Array(n);
+   const n=periodAxis==="x"?w:h,m=periodAxis==="x"?h:w,a=new Float32Array(n),start=Math.max(2,Math.round(m*.035)),end=Math.min(m-2,Math.round(m*.965));
    for(let k=0;k<n;k++){
-    let sum=0;
-    for(let j=2;j<m-2;j++){
-     const i=periodAxis==="x"?j*w+k:k*w+j,prev=periodAxis==="x"?j*w+k-1:(k-1)*w+j,next=periodAxis==="x"?j*w+k+1:(k+1)*w+j;
-     sum+=Math.abs(gray[next]-gray[prev])*.5;
+    let sum=0,count=0;
+    for(let j=start;j<end;j++){
+     let gx=0,gy=0;
+     if(periodAxis==="x"){
+      gx=(gray[(j-1)*w+k+1]+2*gray[j*w+k+1]+gray[(j+1)*w+k+1]-gray[(j-1)*w+k-1]-2*gray[j*w+k-1]-gray[(j+1)*w+k-1])*.125;
+      sum+=Math.abs(gx);
+     }else{
+      gy=(gray[(k+1)*w+j-1]+2*gray[(k+1)*w+j]+gray[(k+1)*w+j+1]-gray[(k-1)*w+j-1]-2*gray[(k-1)*w+j]-gray[(k-1)*w+j+1])*.125;
+      sum+=Math.abs(gy);
+     }
+     count++;
     }
-    a[k]=sum/Math.max(1,m-4);
+    a[k]=sum/Math.max(1,count);
    }
    // Suppress slow illumination and design-density changes.
    const mean=a.reduce((s,v)=>s+v,0)/n;for(let i=0;i<n;i++)a[i]-=mean;
