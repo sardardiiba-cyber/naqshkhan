@@ -45,6 +45,12 @@
  <div class="grid-analysis" id="gridAnalysis" aria-live="polite"><b>هنوز تحلیلی انجام نشده است.</b><span>پس از تنظیم خودکار، خطوط پیشنهادی روی تصویر نمایش داده می‌شوند.</span></div>
  <canvas id="gridCanvas" class="grid-canvas" aria-label="پیش‌نمایش شبکه پیشنهادی روی تصویر نقشه"></canvas>
  <div class="grid-tool-legend"><span><i class="legend-row"></i> خطوط ردیف</span><span><i class="legend-col"></i> خطوط خانه</span></div>
+ <div class="auto-palette-panel">
+  <div class="auto-palette-head"><div><b>تشخیص خودکار رنگ‌های نقشه</b><p>رنگ خانه‌ها از شبکهٔ تنظیم‌شده خوانده می‌شود، رنگ‌های نزدیک در فضای ادراکی Lab گروه‌بندی می‌شوند و پالت و توالی ردیف به بخش نقشه‌خوان افزوده می‌شود.</p></div><button id="autoDetectColors" class="primary" type="button" disabled>✦ تشخیص و افزودن رنگ‌ها</button></div>
+  <p id="autoColorStatus" class="map-note" aria-live="polite">ابتدا چهار گوشه و تعداد ردیف و خانه‌ها را تنظیم کن.</p>
+  <div id="autoColorPreview" class="auto-color-preview" aria-live="polite"></div>
+  <small class="grid-caution">تشخیص رنگ خودکار پیشنهادی است؛ نور، سایه، خطوط چاپی و کیفیت عکس ممکن است روی رنگ خانه‌ها اثر بگذارند. نتیجه را با تصویر مقایسه کن و خانه‌های مشکوک را اصلاح کن.</small>
+ </div>
  <details class="advanced-tools"><summary>اصلاح دستی شبکه و خطوط (فقط در صورت نیاز)</summary>
   <div class="grid-tool-actions"><button id="pickGridCorners" class="secondary" type="button">تعیین یا اصلاح چهار گوشه محدوده بافت</button><button id="resetGridCorners" class="secondary" type="button">پاک‌کردن نقاط</button></div>
   <div class="grid-tool-actions"><button id="analyzeGridEdges" class="secondary" type="button" disabled>تحلیل دوباره خطوط</button><button id="clearGridAdjustments" class="secondary" type="button" disabled>بازگشت به شبکه اولیه</button></div>
