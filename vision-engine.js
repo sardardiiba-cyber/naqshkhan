@@ -128,61 +128,74 @@
  }
  
  async function estimateGridSpacing(image,options){
-  options=options||{};if(!image||!image.naturalWidth)throw Error("تصویر برای تشخیص شبکه آماده نیست.");
-  const corners=options.corners;if(!Array.isArray(corners)||corners.length!==4)throw Error("برای تشخیص تعداد خانه‌ها ابتدا چهار گوشه محدوده بافت را مشخص کن.");
-  const maxSide=clamp(options.maxSide||1600,700,1800),scale=Math.min(1,maxSide/Math.max(image.naturalWidth,image.naturalHeight));
+  options=options||{};
+  if(!image||!image.naturalWidth)throw Error("تصویر برای تشخیص شبکه آماده نیست.");
+  const corners=options.corners;
+  if(!Array.isArray(corners)||corners.length!==4)throw Error("چهار گوشه محدوده بافت لازم است.");
+  const maxSide=clamp(options.maxSide||1400,700,1800),scale=Math.min(1,maxSide/Math.max(image.naturalWidth,image.naturalHeight));
   const sw=Math.max(1,Math.round(image.naturalWidth*scale)),sh=Math.max(1,Math.round(image.naturalHeight*scale));
   const srcCanvas=makeCanvas(sw,sh),srcCtx=srcCanvas.getContext("2d",{willReadFrequently:true});srcCtx.drawImage(image,0,0,sw,sh);
   const src=srcCtx.getImageData(0,0,sw,sh).data,cs=corners.map(p=>({x:p.x*scale,y:p.y*scale}));
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-  const outW=clamp(Math.round((dist(cs[0],cs[1])+dist(cs[3],cs[2]))/2),80,1800),outH=clamp(Math.round((dist(cs[0],cs[3])+dist(cs[1],cs[2]))/2),60,1800);
-  const factor=Math.min(1,1500/Math.max(outW,outH)),w=Math.max(60,Math.round(outW*factor)),h=Math.max(60,Math.round(outH*factor));
+  const outW=clamp(Math.round((dist(cs[0],cs[1])+dist(cs[3],cs[2]))/2),100,1800);
+  const outH=clamp(Math.round((dist(cs[0],cs[3])+dist(cs[1],cs[2]))/2),80,1800);
+  const shrink=Math.min(1,1500/Math.max(outW,outH)),w=Math.max(80,Math.round(outW*shrink)),h=Math.max(60,Math.round(outH*shrink));
   const gray=new Float32Array(w*h);
+  // Rectify the selected quadrilateral into a bounded rectangular analysis plane.
   for(let y=0;y<h;y++){
    const v=y/Math.max(1,h-1);
    for(let x=0;x<w;x++){
-    const u=x/Math.max(1,w-1),topX=cs[0].x+(cs[1].x-cs[0].x)*u,topY=cs[0].y+(cs[1].y-cs[0].y)*u,botX=cs[3].x+(cs[2].x-cs[3].x)*u,botY=cs[3].y+(cs[2].y-cs[3].y)*u;
-    const sx=clamp(Math.round(topX+(botX-topX)*v),0,sw-1),sy=clamp(Math.round(topY+(botY-topY)*v),0,sh-1),i=(sy*sw+sx)*4;
+    const u=x/Math.max(1,w-1),tx=cs[0].x+(cs[1].x-cs[0].x)*u,ty=cs[0].y+(cs[1].y-cs[0].y)*u,bx=cs[3].x+(cs[2].x-cs[3].x)*u,by=cs[3].y+(cs[2].y-cs[3].y)*u;
+    const sx=clamp(Math.round(tx+(bx-tx)*v),0,sw-1),sy=clamp(Math.round(ty+(by-ty)*v),0,sh-1),i=(sy*sw+sx)*4;
     gray[y*w+x]=.2126*src[i]+.7152*src[i+1]+.0722*src[i+2];
    }
-   if(y%80===0)await yieldUI();
+   if(y%90===0)await yieldUI();
   }
-  function projection(periodAxis){
-   const n=periodAxis==="x"?w:h,m=periodAxis==="x"?h:w,a=new Float32Array(n),start=Math.max(2,Math.round(m*.035)),end=Math.min(m-2,Math.round(m*.965));
-   for(let k=0;k<n;k++){
-    let sum=0,count=0;
-    for(let j=start;j<end;j++){
-     let gx=0,gy=0;
-     if(periodAxis==="x"){
-      gx=(gray[(j-1)*w+k+1]+2*gray[j*w+k+1]+gray[(j+1)*w+k+1]-gray[(j-1)*w+k-1]-2*gray[j*w+k-1]-gray[(j+1)*w+k-1])*.125;
-      sum+=Math.abs(gx);
-     }else{
-      gy=(gray[(k+1)*w+j-1]+2*gray[(k+1)*w+j]+gray[(k+1)*w+j+1]-gray[(k-1)*w+j-1]-2*gray[(k-1)*w+j]-gray[(k-1)*w+j+1])*.125;
-      sum+=Math.abs(gy);
+  function detectAxis(axis){
+   const n=axis==="x"?w:h,perp=axis==="x"?h:w,minLag=3,maxLag=Math.min(48,Math.floor(n/5)),strips=[];
+   const blurRadius=Math.max(2,Math.min(8,Math.round(perp*.012)));
+   for(let s=0;s<7;s++){
+    const center=Math.round(perp*(.09+s*.137)),half=Math.max(5,Math.round(perp*.065)),a=new Float32Array(n);
+    for(let k=2;k<n-2;k++){
+     let sum=0,count=0;
+     for(let q=Math.max(1,center-half);q<=Math.min(perp-2,center+half);q++){
+      const left=axis==="x"?gray[q*w+k-1]:gray[(k-1)*w+q];
+      const right=axis==="x"?gray[q*w+k+1]:gray[(k+1)*w+q];
+      sum+=Math.abs(right-left);count++;
      }
-     count++;
+     a[k]=sum/Math.max(1,count);
     }
-    a[k]=sum/Math.max(1,count);
+    // Remove slow changes caused by motifs, borders and illumination.
+    const raw=Float32Array.from(a);
+    for(let k=2;k<n-2;k++){
+     let baseline=0,count=0;for(let j=Math.max(2,k-12);j<=Math.min(n-3,k+12);j++){baseline+=raw[j];count++}
+     a[k]=raw[k]-baseline/Math.max(1,count);
+    }
+    const scores=[];
+    for(let lag=minLag;lag<=maxLag;lag++){
+     let dot=0,aa=0,bb=0;
+     for(let k=3;k<n-lag-2;k++){const x=a[k],y=a[k+lag];dot+=x*y;aa+=x*x;bb+=y*y}
+     scores.push({lag,score:dot/Math.sqrt(Math.max(1e-8,aa*bb))});
+    }
+    const peaks=scores.filter((v,i)=>i>0&&i<scores.length-1&&v.score>=scores[i-1].score&&v.score>=scores[i+1].score);
+    peaks.sort((a,b)=>b.score-a.score);
+    // Prefer the smallest strong fundamental when a harmonic is almost as strong.
+    let chosen=peaks[0]||scores[0]||{lag:0,score:0};
+    for(const p of peaks)if(p.lag<chosen.lag&&p.score>=chosen.score*.88){chosen=p;break}
+    strips.push({pitch:chosen.lag,score:clamp(chosen.score,0,1)});
    }
-   // Suppress slow illumination and design-density changes.
-   const mean=a.reduce((s,v)=>s+v,0)/n;for(let i=0;i<n;i++)a[i]-=mean;
-   const maxLag=Math.min(40,Math.floor(n/5)),minLag=2,scores=[];
-   for(let lag=minLag;lag<=maxLag;lag++){
-    let dot=0,aa=0,bb=0;
-    for(let i=0;i<n-lag;i++){const x=a[i],y=a[i+lag];dot+=x*y;aa+=x*x;bb+=y*y}
-    scores.push({lag,score:dot/Math.sqrt(Math.max(1e-9,aa*bb))});
-   }
-   const local=scores.filter((s,i)=>i>0&&i<scores.length-1&&s.score>=scores[i-1].score&&s.score>=scores[i+1].score);
-   local.sort((a,b)=>b.score-a.score);
-   const best=local[0]||scores.sort((a,b)=>b.score-a.score)[0],second=local[1]||{score:0};
-   return {pitch:best?.lag||0,confidence:clamp((best?.score||0)*.7+Math.max(0,(best?.score||0)-second.score)*.6,0,1),score:best?.score||0,runnerUp:second.score||0};
+   const valid=strips.filter(v=>v.pitch>=minLag&&v.score>.05).sort((a,b)=>a.pitch-b.pitch);
+   if(!valid.length)return {pitch:0,confidence:0,local:strips};
+   const median=valid[Math.floor(valid.length/2)].pitch,dev=valid.map(v=>Math.abs(v.pitch-median)).sort((a,b)=>a-b)[Math.floor(valid.length/2)]||0;
+   const avg=valid.reduce((sum,v)=>sum+v.score,0)/valid.length,consistency=clamp(1-dev/Math.max(1,median*.35),0,1);
+   return {pitch:median,confidence:clamp(avg*consistency,0,1),local:strips,consistency};
   }
-  const x=projection("x"),y=projection("y"),pitchX=x.pitch/factor/scale,pitchY=y.pitch/factor/scale;
+  const x=detectAxis("x"),y=detectAxis("y"),pitchX=x.pitch/(shrink*scale),pitchY=y.pitch/(shrink*scale);
   const width=(dist(corners[0],corners[1])+dist(corners[3],corners[2]))/2,height=(dist(corners[0],corners[3])+dist(corners[1],corners[2]))/2;
   const cols=pitchX>0?Math.round(width/pitchX):0,rows=pitchY>0?Math.round(height/pitchY):0;
   const confidence=Math.min(x.confidence,y.confidence);
-  return {rows,cols,pitchX,pitchY,confidence,axis:{x,y},rectified:{width:w,height:h},requiresReview:confidence<.28||rows<1||cols<1||rows>500||cols>1000};
+  return {rows,cols,pitchX,pitchY,confidence,axis:{x,y},rectified:{width:w,height:h},requiresReview:confidence<.32||rows<1||cols<1||rows>500||cols>1000};
  }
 
- root.NaqshKhanVision={version:"1.2.0",analyze,extractGridPalette,estimateGridSpacing};
+ root.NaqshKhanVision={version:"1.3.0",analyze,extractGridPalette,estimateGridSpacing};
 })(window);
