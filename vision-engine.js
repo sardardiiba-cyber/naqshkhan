@@ -44,7 +44,7 @@
   const padX=Math.max(2,Math.round(w*.006)),padY=Math.max(2,Math.round(h*.006));
   const x0=clamp(cx.first-padX,0,w-1),x1=clamp(cx.last+padX,0,w-1),y0=clamp(ry.first-padY,0,h-1),y1=clamp(ry.last+padY,0,h-1);
   const width=(x1-x0)/w,height=(y1-y0)/h,coverage=ry.ratio*cx.ratio;
-  const confidence=clamp(.24+Math.min(width,height)*.42+Math.min(coverage,.5)*.5-(width>.985||height>.985?.18:0),0,.88);
+  const confidence=clamp(.24+Math.min(width,height)*.42+Math.min(coverage,.5)*.5-(width>.96||height>.96?.42:0),0,.88);
   return {corners:[{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}],confidence,coverage,width,height};
  }
  async function analyze(image,options){
