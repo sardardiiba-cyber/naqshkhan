@@ -116,7 +116,7 @@ if (html.indexOf('id="smartSetup"') > html.indexOf('id="rectifyImage"')) throw n
 if (!html.includes("اصلاح دستی عکس، کجی و برش (فقط در صورت نیاز)")) throw new Error("Manual image controls should be collapsed under an optional section.");
 if (!app.includes("async function analyzeGridEdges()") || !app.includes("await yieldToUi()")) throw new Error("Grid analysis must yield to the UI on slower phones.");
 if (!app.includes("async function runSmartSetup()") || !app.includes("await saveCurrentMap()") || !app.includes("await analyzeGridEdges()") || !app.includes("const detected=await runAutoGridSizeDetection()")) throw new Error("Smart setup must save the image, estimate grid dimensions and prepare grid lines.");
-if (!html.includes("تشخیص هوشمند واقعی چهار گوشه فرش و اصلاح خودکار پرسپکتیو هنوز در حال توسعه است")) throw new Error("Current automatic setup limitations must be disclosed.");
+if (!html.includes("اصلاح خمیدگی غیرخطی کاغذ هنوز تضمین‌شده نیست")) throw new Error("Current automatic setup limitations must be disclosed.");
 console.log("Smart setup checks passed: one-tap proposal, editable manual tools, and transparent experimental status.");
 
 if (!html.includes('class="advanced-tools dimension-settings"')) throw new Error("Optional dimension controls should be collapsed by default.");
