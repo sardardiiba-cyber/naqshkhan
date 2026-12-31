@@ -432,7 +432,9 @@ async function runSmartSetup(){
   status.textContent="مرحله ۱ از ۴: تحلیل سبک تصویر و بهبود نور و وضوح…";
   if(!window.NaqshKhanVision)throw Error("موتور آفلاین تصویر بارگذاری نشده است؛ صفحه را یک بار تازه‌سازی کن.");
   const sourceW=sourceImage.naturalWidth,sourceH=sourceImage.naturalHeight;
-  const vision=await window.NaqshKhanVision.analyze(sourceImage,{maxSide:1150});
+  const deviceMemory=Number(navigator.deviceMemory)||2,logicalCores=Number(navigator.hardwareConcurrency)||2;
+  const analysisSide=deviceMemory<=2||logicalCores<=4?780:deviceMemory<=4?980:1250;
+  const vision=await window.NaqshKhanVision.analyze(sourceImage,{maxSide:analysisSide});
   // Apply enhancement only when it does not downscale the original; preserve full resolution on large photos.
   if(vision.enhancedDataUrl){
    const enhancedImage=new Image();
