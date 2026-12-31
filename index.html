@@ -25,7 +25,7 @@
   <div><b>تنظیم خودکار نقشه</b><p>بعد از انتخاب عکس، فقط این دکمه را بزن. برنامه تصویر را ذخیره می‌کند و شبکه پیشنهادی را آماده می‌سازد.</p></div>
   <button id="smartSetup" class="primary wide" type="button" aria-describedby="smartSetupStatus">✦ تنظیم خودکار نقشه</button>
   <p id="smartSetupStatus" aria-live="polite">ابتدا عکس نقشه را انتخاب کن؛ سپس تنظیم خودکار را اجرا کن.</p>
-  <small>توجه: در این مرحله، تحلیل کمکی خطوط با پردازش تصویر انجام می‌شود؛ تشخیص واقعی گوشه‌های قالی و صاف‌کردن خمیدگی هنوز در حال توسعه است. تشخیص هوشمند واقعی چهار گوشه فرش و اصلاح خودکار پرسپکتیو هنوز در حال توسعه است؛ در صورت نیاز می‌توانی اصلاح دستی را باز کنی.</small>
+  <small>تشخیص تعداد خانه‌ها با تحلیل تناوب خطوط در چند ناحیه انجام می‌شود؛ برای نتیجه دقیق، چهار گوشه محدوده بافت را درست انتخاب کن و خطوط پیشنهادی را بازبینی کن. اصلاح خمیدگی غیرخطی کاغذ هنوز تضمین‌شده نیست.</small>
  </div>
  <canvas id="canvas"></canvas>
  <details class="advanced-tools image-advanced-tools">
@@ -46,7 +46,7 @@
  <canvas id="gridCanvas" class="grid-canvas" aria-label="پیش‌نمایش شبکه پیشنهادی روی تصویر نقشه"></canvas>
  <div class="grid-tool-legend"><span><i class="legend-row"></i> خطوط ردیف</span><span><i class="legend-col"></i> خطوط خانه</span></div>
  <div class="auto-grid-detect-panel">
-  <div class="auto-palette-head"><div><b>تشخیص خودکار تعداد خانه‌ها</b><p>فاصله تکرار خطوط عمودی و افقی در محدوده چهارگوش انتخاب‌شده بررسی می‌شود و تعداد تقریبی ستون‌ها و ردیف‌ها پیشنهاد می‌شود.</p></div><button id="autoDetectGridSize" class="secondary" type="button" disabled>تشخیص شبکه و تعداد خانه‌ها</button></div>
+  <div class="auto-palette-head"><div><b>تشخیص خودکار تعداد خانه‌ها</b><p>فاصله خطوط در چند نوار مستقل بررسی و با هم مقایسه می‌شود؛ فقط تخمین‌های دارای شواهد کافی پیشنهاد می‌شوند. نتیجه باید با شبکه واقعی بازبینی شود.</p></div><button id="autoDetectGridSize" class="secondary" type="button" disabled>تشخیص شبکه و تعداد خانه‌ها</button></div>
   <p id="autoGridSizeStatus" class="map-note" aria-live="polite">ابتدا چهار گوشه محدوده واقعی خانه‌های قالی را مشخص کن.</p>
  </div>
  <div class="auto-palette-panel">
@@ -108,5 +108,5 @@
   <small>کلید معتبر با امضای دیجیتال بررسی می‌شود؛ هیچ پرداخت یا ثبت‌نامی داخل برنامه انجام نمی‌شود.</small>
  </div>
 </div>
-<footer>نقشه‌خوان قالی · ابزار کارگاه قالی‌بافی · نسخه ۸۶.۰۱۴</footer><script src="vision-engine.js"></script><script src="app.js"></script>
+<footer>نقشه‌خوان قالی · ابزار کارگاه قالی‌بافی · نسخه ۸۶.۰۱۵</footer><script src="vision-engine.js"></script><script src="app.js"></script>
 </body></html>
