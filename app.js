@@ -329,6 +329,7 @@ function updateGridAnalysisUi(){
  const analyze=$("analyzeGridEdges"),clear=$("clearGridAdjustments"),box=$("gridAnalysis");
  if(analyze)analyze.disabled=gridCorners.length!==4||!gridImage;
  const autoColorButton=$("autoDetectColors");if(autoColorButton)autoColorButton.disabled=gridCorners.length!==4||!gridImage;
+ const autoGridButton=$("autoDetectGridSize");if(autoGridButton)autoGridButton.disabled=gridCorners.length!==4||!gridImage;
  if(clear)clear.disabled=gridCorners.length!==4||(!gridRowOffsets.length&&!gridColOffsets.length);
  const sampleButton=$("beginSampling");if(sampleButton)sampleButton.textContent=gridCorners.length===4?"تشخیص رنگ با شبکه تنظیم‌شده":"آماده‌سازی تصویر ردیف";
  if(box){
@@ -400,6 +401,31 @@ function adjustedGridPoint(u,v){
  return gridBilinear(Math.max(0,Math.min(1,u+du)),Math.max(0,Math.min(1,v+dv)));
 }
 
+
+async function runAutoGridSizeDetection(){
+ const button=$("autoDetectGridSize"),status=$("autoGridSizeStatus");if(!button||button.disabled)return;
+ button.disabled=true;button.textContent="در حال تحلیل خطوط…";status.textContent="در حال بررسی تناوب خطوط شبکه؛ ممکن است چند ثانیه طول بکشد.";
+ try{
+  if(!window.NaqshKhanVision?.estimateGridSpacing)throw Error("موتور تشخیص شبکه بارگذاری نشده است؛ صفحه را تازه‌سازی کن.");
+  if(gridCorners.length!==4)throw Error("ابتدا چهار گوشه محدوده خانه‌بندی‌شده را مشخص کن.");
+  await waitForGridImage();
+  const memory=Number(navigator.deviceMemory)||2,cores=Number(navigator.hardwareConcurrency)||2,maxSide=memory<=2||cores<=4?1200:1600;
+  const result=await window.NaqshKhanVision.estimateGridSpacing(gridImage,{corners:gridCorners,maxSide});
+  if(!result.rows||!result.cols||result.rows>500||result.cols>1000)throw Error("تعداد خانه‌ها از محدوده قابل پشتیبانی خارج است؛ چهار گوشه یا کیفیت تصویر را بررسی کن.");
+  const rows=Math.max(1,Math.min(500,result.rows)),cols=Math.max(1,Math.min(1000,result.cols));
+  $("rows").value=rows;$("rows").dispatchEvent(new Event("change"));
+  const half=$("readMode").value==="mirror"?Math.ceil(cols/2):cols;
+  $("halfCols").value=Math.max(1,Math.min(500,half));$("halfCols").dispatchEvent(new Event("change"));
+  $("rowNo").value=Math.min(Math.max(1,+$("rowNo").value||1),rows);
+  gridRowOffsets=[];gridColOffsets=[];gridAnalysisStats=null;state.autoColorGrid=null;
+  persistGridCalibration();drawGridOverlay();persistReader();
+  const score=Math.round(result.confidence*100);
+  status.textContent="پیشنهاد شبکه: "+rows+" ردیف و "+cols+" ستون؛ فاصله خطوط تقریباً "+result.pitchX.toFixed(1)+" پیکسل افقی و "+result.pitchY.toFixed(1)+" پیکسل عمودی. اطمینان الگوریتم "+score+"٪. خطوط روی تصویر را بررسی کن؛ اگر با شبکه واقعی منطبق‌اند، تشخیص رنگ را اجرا کن.";
+  $("gridStatus").textContent="ابعاد پیشنهادی شبکه وارد شد. قبل از تشخیص رنگ، هم‌راستایی خطوط را بازبینی کن.";
+ }catch(error){status.textContent="تشخیص خودکار شبکه ناموفق بود: "+(error?.message||"خطای ناشناخته")+". گوشه‌ها را دقیق‌تر انتخاب کن یا ابعاد را دستی تنظیم کن."}
+ finally{button.disabled=gridCorners.length!==4||!gridImage;button.textContent="تشخیص شبکه و تعداد خانه‌ها"}
+}
+$("autoDetectGridSize").addEventListener("click",runAutoGridSizeDetection);
 async function renderAutoColorChart(){
  const data=state.autoColorGrid,canvas=$("colorChartCanvas"),button=$("exportColorChart");
  if(!canvas||!button||!data||!Array.isArray(data.cells)||!Array.isArray(data.paletteCodes)||data.cells.length!==data.rows*data.cols){if(button)button.disabled=true;return}
@@ -1192,6 +1218,6 @@ $("newMap").onclick=async()=>{try{await flushMapPersistence()}catch(e){notify("�
 $("mapLibrary").onchange=e=>openSavedMap(e.target.value).catch(()=>notify("بازکردن نقشه ذخیره‌شده ممکن نشد."));
 
 try{let saved=JSON.parse(localStorage.getItem("naqshkhan-state")||"null");if(saved){Object.assign(state,saved);if(!saved.mapId)state.mapId="map-legacy";if(saved.colors){colors=saved.colors;renderColors()}if(saved.sequence)$("sequence").value=saved.sequence;if(saved.readMode)$("readMode").value=saved.readMode;if(saved.direction)$("direction").value=saved.direction;if(saved.index!==undefined)index=saved.index;if(Array.isArray(saved.completedRows))state.completedRows=saved.completedRows;if(saved.groupMode&&$("groupMode"))$("groupMode").value=saved.groupMode;if(saved.groupSize&&$("groupSize"))$("groupSize").value=saved.groupSize;if(saved.groupMode&&$("groupMode"))$("groupMode").value=saved.groupMode;if(saved.groupSize&&$("groupSize"))$("groupSize").value=saved.groupSize;$("rows").value=state.rows;$("halfCols").value=state.halfCols;$("rowNo").value=state.row||1;if(state.image){sourceImage=new Image();sourceImage.onload=async()=>{$("empty").classList.add("hidden");$("imageArea").classList.remove("hidden");$("saveMap").disabled=true;let c=$("canvas");c.width=sourceImage.naturalWidth;c.height=sourceImage.naturalHeight;c.getContext("2d").drawImage(sourceImage,0,0);updateReaderMap();try{originalImageBlob=await getOriginalImage(state.mapId)}catch(e){originalImageBlob=null}$("saveMap").disabled=false;updateImageComparison();gridCorners=Array.isArray(state.gridCorners)?state.gridCorners.map(p=>({x:p.x,y:p.y})):[];gridRowOffsets=Array.isArray(state.gridRowOffsets)?[...state.gridRowOffsets]:[];gridColOffsets=Array.isArray(state.gridColOffsets)?[...state.gridColOffsets]:[];updateGridAnalysisUi();initGridTool();renderAutoColorChart()};sourceImage.src=state.image};$("mapName").value=state.mapName||"";notify("اطلاعات ذخیره‌شده بازیابی شد.")}}catch(e){} refreshMapList().catch(()=>{});
-if("serviceWorker"in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=86.013",{updateViaCache:"none"}).then(()=>$("offlineState").textContent="آماده").catch(()=>$("offlineState").textContent="نیازمند میزبانی HTTPS"))}
+if("serviceWorker"in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=86.014",{updateViaCache:"none"}).then(()=>$("offlineState").textContent="آماده").catch(()=>$("offlineState").textContent="نیازمند میزبانی HTTPS"))}
 
 initAccessControl();
