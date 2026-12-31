@@ -126,5 +126,56 @@
   const cells=Array.from(assignment,k=>remap[k]);
   return {rows,cols,palette,cells,meanDeltaE:sumDistance/Math.max(1,total),uncertain,scale,sourceWidth:image.naturalWidth,sourceHeight:image.naturalHeight};
  }
- root.NaqshKhanVision={version:"1.1.0",analyze,extractGridPalette};
+ 
+ async function estimateGridSpacing(image,options){
+  options=options||{};if(!image||!image.naturalWidth)throw Error("تصویر برای تشخیص شبکه آماده نیست.");
+  const corners=options.corners;if(!Array.isArray(corners)||corners.length!==4)throw Error("برای تشخیص تعداد خانه‌ها ابتدا چهار گوشه محدوده بافت را مشخص کن.");
+  const maxSide=clamp(options.maxSide||1600,700,1800),scale=Math.min(1,maxSide/Math.max(image.naturalWidth,image.naturalHeight));
+  const sw=Math.max(1,Math.round(image.naturalWidth*scale)),sh=Math.max(1,Math.round(image.naturalHeight*scale));
+  const srcCanvas=makeCanvas(sw,sh),srcCtx=srcCanvas.getContext("2d",{willReadFrequently:true});srcCtx.drawImage(image,0,0,sw,sh);
+  const src=srcCtx.getImageData(0,0,sw,sh).data,cs=corners.map(p=>({x:p.x*scale,y:p.y*scale}));
+  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const outW=clamp(Math.round((dist(cs[0],cs[1])+dist(cs[3],cs[2]))/2),80,1800),outH=clamp(Math.round((dist(cs[0],cs[3])+dist(cs[1],cs[2]))/2),60,1800);
+  const factor=Math.min(1,1500/Math.max(outW,outH)),w=Math.max(60,Math.round(outW*factor)),h=Math.max(60,Math.round(outH*factor));
+  const gray=new Float32Array(w*h);
+  for(let y=0;y<h;y++){
+   const v=y/Math.max(1,h-1);
+   for(let x=0;x<w;x++){
+    const u=x/Math.max(1,w-1),topX=cs[0].x+(cs[1].x-cs[0].x)*u,topY=cs[0].y+(cs[1].y-cs[0].y)*u,botX=cs[3].x+(cs[2].x-cs[3].x)*u,botY=cs[3].y+(cs[2].y-cs[3].y)*u;
+    const sx=clamp(Math.round(topX+(botX-topX)*v),0,sw-1),sy=clamp(Math.round(topY+(botY-topY)*v),0,sh-1),i=(sy*sw+sx)*4;
+    gray[y*w+x]=.2126*src[i]+.7152*src[i+1]+.0722*src[i+2];
+   }
+   if(y%80===0)await yieldUI();
+  }
+  function projection(periodAxis){
+   const n=periodAxis==="x"?w:h,m=periodAxis==="x"?h:w,a=new Float32Array(n);
+   for(let k=0;k<n;k++){
+    let sum=0;
+    for(let j=2;j<m-2;j++){
+     const i=periodAxis==="x"?j*w+k:k*w+j,prev=periodAxis==="x"?j*w+k-1:(k-1)*w+j,next=periodAxis==="x"?j*w+k+1:(k+1)*w+j;
+     sum+=Math.abs(gray[next]-gray[prev])*.5;
+    }
+    a[k]=sum/Math.max(1,m-4);
+   }
+   // Suppress slow illumination and design-density changes.
+   const mean=a.reduce((s,v)=>s+v,0)/n;for(let i=0;i<n;i++)a[i]-=mean;
+   const maxLag=Math.min(40,Math.floor(n/5)),minLag=2,scores=[];
+   for(let lag=minLag;lag<=maxLag;lag++){
+    let dot=0,aa=0,bb=0;
+    for(let i=0;i<n-lag;i++){const x=a[i],y=a[i+lag];dot+=x*y;aa+=x*x;bb+=y*y}
+    scores.push({lag,score:dot/Math.sqrt(Math.max(1e-9,aa*bb))});
+   }
+   const local=scores.filter((s,i)=>i>0&&i<scores.length-1&&s.score>=scores[i-1].score&&s.score>=scores[i+1].score);
+   local.sort((a,b)=>b.score-a.score);
+   const best=local[0]||scores.sort((a,b)=>b.score-a.score)[0],second=local[1]||{score:0};
+   return {pitch:best?.lag||0,confidence:clamp((best?.score||0)*.7+Math.max(0,(best?.score||0)-second.score)*.6,0,1),score:best?.score||0,runnerUp:second.score||0};
+  }
+  const x=projection("x"),y=projection("y"),pitchX=x.pitch/factor/scale,pitchY=y.pitch/factor/scale;
+  const width=(dist(corners[0],corners[1])+dist(corners[3],corners[2]))/2,height=(dist(corners[0],corners[3])+dist(corners[1],corners[2]))/2;
+  const cols=pitchX>0?Math.round(width/pitchX):0,rows=pitchY>0?Math.round(height/pitchY):0;
+  const confidence=Math.min(x.confidence,y.confidence);
+  return {rows,cols,pitchX,pitchY,confidence,axis:{x,y},rectified:{width:w,height:h},requiresReview:confidence<.28||rows<1||cols<1||rows>500||cols>1000};
+ }
+
+ root.NaqshKhanVision={version:"1.2.0",analyze,extractGridPalette,estimateGridSpacing};
 })(window);
