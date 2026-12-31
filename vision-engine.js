@@ -59,7 +59,7 @@
   const factor=1/scale;
   if(bounds.corners)bounds.corners=bounds.corners.map(p=>({x:p.x*factor,y:p.y*factor}));
   await yieldUI();
-  return {enhancedDataUrl,corners:bounds.corners,confidence:bounds.confidence,metrics:{sourceWidth:image.naturalWidth,sourceHeight:image.naturalHeight,analysisWidth:w,analysisHeight:h,contrastRange:enhanced.contrastBefore,coverage:bounds.coverage||0},requiresManual:bounds.confidence<.62};
+  return {enhancedDataUrl:scale>=.999?enhancedDataUrl:null,corners:bounds.corners,confidence:bounds.confidence,metrics:{sourceWidth:image.naturalWidth,sourceHeight:image.naturalHeight,analysisWidth:w,analysisHeight:h,contrastRange:enhanced.contrastBefore,coverage:bounds.coverage||0},requiresManual:bounds.confidence<.62};
  }
  root.NaqshKhanVision={version:"1.0.0",analyze};
 })(window);
