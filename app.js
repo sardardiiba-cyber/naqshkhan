@@ -412,6 +412,7 @@ async function runAutoGridSizeDetection(){
   const memory=Number(navigator.deviceMemory)||2,cores=Number(navigator.hardwareConcurrency)||2,maxSide=memory<=2||cores<=4?1200:1600;
   const result=await window.NaqshKhanVision.estimateGridSpacing(gridImage,{corners:gridCorners,maxSide});
   if(!result.rows||!result.cols||result.rows>500||result.cols>1000)throw Error("تعداد خانه‌ها از محدوده قابل پشتیبانی خارج است؛ چهار گوشه یا کیفیت تصویر را بررسی کن.");
+  if(result.confidence<.12)throw Error("تناوب خطوط در چند ناحیه به اندازه کافی تکرارپذیر نبود؛ شبکه را دستی تنظیم کن یا محدوده را دقیق‌تر انتخاب کن.");
   const rows=Math.max(1,Math.min(500,result.rows)),cols=Math.max(1,Math.min(1000,result.cols));
   $("rows").value=rows;$("rows").dispatchEvent(new Event("change"));
   const half=$("readMode").value==="mirror"?Math.ceil(cols/2):cols;
@@ -420,7 +421,7 @@ async function runAutoGridSizeDetection(){
   gridRowOffsets=[];gridColOffsets=[];gridAnalysisStats=null;state.autoColorGrid=null;
   persistGridCalibration();drawGridOverlay();persistReader();
   const score=Math.round(result.confidence*100);
-  status.textContent="پیشنهاد شبکه: "+rows+" ردیف و "+cols+" ستون؛ فاصله خطوط تقریباً "+result.pitchX.toFixed(1)+" پیکسل افقی و "+result.pitchY.toFixed(1)+" پیکسل عمودی. اطمینان الگوریتم "+score+"٪. خطوط روی تصویر را بررسی کن؛ اگر با شبکه واقعی منطبق‌اند، تشخیص رنگ را اجرا کن.";
+  status.textContent=(result.requiresReview?"نیازمند بازبینی دستی — ":"پیشنهاد اولیه — ")+"شبکه: "+rows+" ردیف و "+cols+" ستون؛ فاصله خطوط تقریباً "+result.pitchX.toFixed(1)+" × "+result.pitchY.toFixed(1)+" پیکسل. اطمینان و سازگاری خطوط "+score+"٪. تخمین از چند ناحیه مستقل انجام شده است؛ این عدد تضمین صحت نیست. خطوط را با خانه‌های واقعی مقایسه کن و در صورت انطباق، تشخیص رنگ را اجرا کن.";
   $("gridStatus").textContent="ابعاد پیشنهادی شبکه وارد شد. قبل از تشخیص رنگ، هم‌راستایی خطوط را بازبینی کن.";
  }catch(error){status.textContent="تشخیص خودکار شبکه ناموفق بود: "+(error?.message||"خطای ناشناخته")+". گوشه‌ها را دقیق‌تر انتخاب کن یا ابعاد را دستی تنظیم کن."}
  finally{button.disabled=gridCorners.length!==4||!gridImage;button.textContent="تشخیص شبکه و تعداد خانه‌ها"}
