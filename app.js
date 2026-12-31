@@ -563,17 +563,30 @@ async function runSmartSetup(){
   const sx=gridImage.naturalWidth/sourceW,sy=gridImage.naturalHeight/sourceH;
   const proposed=vision.corners?.map(p=>({x:p.x*sx,y:p.y*sy}))||[];
   const reliable=proposed.length===4&&vision.confidence>=.62&&gridQuadIsValid(proposed);
-  gridCorners=reliable?proposed:[];
+  // A low-confidence boundary detector must not stop grid analysis entirely.
+  // Use a clearly labelled, editable full-image provisional rectangle as a fallback.
+  const insetX=Math.max(0,gridImage.naturalWidth*.004),insetY=Math.max(0,gridImage.naturalHeight*.01);
+  const fallback=[
+   {x:insetX,y:insetY},
+   {x:gridImage.naturalWidth-insetX,y:insetY},
+   {x:gridImage.naturalWidth-insetX,y:gridImage.naturalHeight-insetY},
+   {x:insetX,y:gridImage.naturalHeight-insetY}
+  ];
+  const usedFallback=!reliable;
+  gridCorners=reliable?proposed:fallback;
   drawGridOverlay();updateGridAnalysisUi();
-  if(!reliable){
-   persistGridCalibration();
-   status.textContent="بهبود تصویر انجام شد، اما مرز واقعی خانه‌های قالی با اطمینان کافی از عکس جدا نشد. برای جلوگیری از برش اشتباه، برنامه حدس نزده است؛ چهار گوشه محدوده بافت را با ابزار «تعیین چهار گوشه» مشخص کن. تصویر اصلی محفوظ است.";
-   return;
-  }
-  status.textContent="مرحله ۴ از ۴: تخمین تعداد ردیف و ستون از چند ناحیه مستقل…";
+  persistGridCalibration();
+  status.textContent=usedFallback
+   ?"مرز بافت به‌صورت خودکار قطعی تشخیص داده نشد؛ برای اینکه فرایند متوقف نشود، کل محدوده عکس به‌عنوان کادر موقت انتخاب شد. خطوط پیشنهادی را حتماً بازبینی کن…"
+   :"محدوده اولیه با اطمینان مناسب پیدا شد. اکنون فاصله خطوط شبکه بررسی می‌شود…";
+  status.textContent+=" مرحله ۴ از ۴: تخمین تعداد ردیف و ستون از چند ناحیه مستقل…";
   const detected=await runAutoGridSizeDetection();
-  if(detected){await analyzeGridEdges();persistGridCalibration();drawGridOverlay();status.textContent="تنظیم اولیه انجام شد: "+detected.rows+" ردیف و "+detected.cols+" ستون پیشنهاد شد. اطمینان "+Math.round(detected.confidence*100)+"٪ است؛ شبکه را با خطوط واقعی تطبیق بده و سپس تشخیص رنگ را اجرا کن. تصویر اصلی حفظ شده است."}
-  else status.textContent="تصویر و محدوده پیشنهادی ذخیره شد، اما تعداد خانه‌ها قابل تشخیص مطمئن نبود. چهار گوشه یا ابعاد شبکه را دستی تنظیم کن؛ تصویر اصلی محفوظ است.";
+  if(detected){
+   await analyzeGridEdges();persistGridCalibration();drawGridOverlay();
+   status.textContent=(usedFallback?"کادر موقت کل عکس استفاده شد؛ ":"")+"تخمین شبکه انجام شد: "+detected.rows+" ردیف و "+detected.cols+" ستون. اطمینان "+Math.round(detected.confidence*100)+"٪. خطوط را با خانه‌های واقعی مقایسه کن؛ اگر حاشیه وارد کادر شده، چهار گوشه را اصلاح کن. سپس تشخیص رنگ را اجرا کن.";
+  }else{
+   status.textContent=(usedFallback?"کادر موقت کل عکس استفاده شد، اما ":"")+"تشخیص تعداد خانه‌ها به نتیجه قابل‌اعتماد نرسید. اکنون چهار گوشه و ابعاد دستی در دسترس هستند؛ کادر را اصلاح کن یا تعداد ردیف و ستون را دستی وارد کن.";
+  }
  }catch(error){
   status.textContent="تنظیم هوشمند کامل نشد: "+(error?.message||"خطای ناشناخته")+". تصویر اصلی حفظ شده؛ دوباره تلاش کن یا از اصلاح دستی استفاده کن.";
  }finally{
