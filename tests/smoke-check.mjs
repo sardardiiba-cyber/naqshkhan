@@ -104,7 +104,7 @@ if (!app.includes("NaqshKhanVision.analyze")) throw new Error("Automatic setup d
 new vm.Script(vision, { filename: "vision-engine.js" });
 if (!vision.includes("extractGridPalette") || !app.includes("NaqshKhanVision.extractGridPalette")) throw new Error("Automatic perceptual palette extraction is missing.");
 if (!vision.includes("estimateGridSpacing") || !app.includes("NaqshKhanVision.estimateGridSpacing")) throw new Error("Automatic grid spacing estimation is missing.");
-if (!vision.includes("localPitches") || !vision.includes("consistency") || !app.includes("result.confidence<.12")) throw new Error("Multi-region grid consensus or confidence gating is missing.");
+if (!vision.includes("local:strips") || !vision.includes("consistency") || !app.includes("result.confidence<.12")) throw new Error("Multi-region grid consensus or confidence gating is missing.");
 if (!html.includes('id="autoDetectGridSize"')) throw new Error("Automatic grid sizing UI is missing.");
 if (!html.includes('id="autoDetectColors"') || !html.includes('id="autoColorPreview"')) throw new Error("Automatic color detection UI is missing.");
 if (!html.includes('id="colorChartCanvas"') || !html.includes('id="exportColorChart"')) throw new Error("Flat color chart preview/export UI is missing.");
