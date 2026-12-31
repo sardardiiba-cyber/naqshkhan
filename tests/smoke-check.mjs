@@ -39,7 +39,7 @@ if (!app.includes("ACCESS_TRIAL_MS=72*60*60*1000")) throw new Error("72-hour tri
 if (!app.includes("crypto.subtle.verify")) throw new Error("Signed license verification is missing.");
 if (!app.includes("backupBeforeLock")) throw new Error("Backup access after trial expiry is missing.");
 if (!app.includes('main.inert=false;$("export").click();main.inert=accessLocked')) throw new Error("Backup export must remain available after trial expiry.");
-if (!sw.includes("naqshkhan-v86.014")) throw new Error("Service worker cache version is not 86.014.");
+if (!sw.includes("naqshkhan-v86.015")) throw new Error("Service worker cache version is not 86.015.");
 
 
 // Regression tests for Persian voice-command parsing.
@@ -96,14 +96,15 @@ console.log("Regression checks passed: Persian voice commands and mirrored row s
 
 if (!html.includes('id="smartSetup"') || !html.includes('id="smartSetupStatus"')) throw new Error("One-tap smart setup UI is missing.");
 if (/<button[^>]*id="smartSetup"[^>]*disabled/i.test(html)) throw new Error("Automatic setup button must not be disabled in the initial HTML.");
-if (!html.includes("نسخه ۸۶.۰۱۴")) throw new Error("Visible app version must be bumped.");
-if (!app.includes('register("./sw.js?v=86.014",{updateViaCache:"none"})')) throw new Error("Service worker update URL must be cache-busted.");
+if (!html.includes("نسخه ۸۶.۰۱۵")) throw new Error("Visible app version must be bumped.");
+if (!app.includes('register("./sw.js?v=86.015",{updateViaCache:"none"})')) throw new Error("Service worker update URL must be cache-busted.");
 const vision = fs.readFileSync("vision-engine.js", "utf8");
 if (!html.includes('src="vision-engine.js"') || !vision.includes("NaqshKhanVision") || !vision.includes("requiresManual")) throw new Error("Offline vision engine is not wired into the app.");
 if (!app.includes("NaqshKhanVision.analyze")) throw new Error("Automatic setup does not invoke offline vision analysis.");
 new vm.Script(vision, { filename: "vision-engine.js" });
 if (!vision.includes("extractGridPalette") || !app.includes("NaqshKhanVision.extractGridPalette")) throw new Error("Automatic perceptual palette extraction is missing.");
 if (!vision.includes("estimateGridSpacing") || !app.includes("NaqshKhanVision.estimateGridSpacing")) throw new Error("Automatic grid spacing estimation is missing.");
+if (!vision.includes("localPitches") || !vision.includes("consistency") || !app.includes("result.confidence<.12")) throw new Error("Multi-region grid consensus or confidence gating is missing.");
 if (!html.includes('id="autoDetectGridSize"')) throw new Error("Automatic grid sizing UI is missing.");
 if (!html.includes('id="autoDetectColors"') || !html.includes('id="autoColorPreview"')) throw new Error("Automatic color detection UI is missing.");
 if (!html.includes('id="colorChartCanvas"') || !html.includes('id="exportColorChart"')) throw new Error("Flat color chart preview/export UI is missing.");
@@ -119,3 +120,16 @@ if (!html.includes("تشخیص هوشمند واقعی چهار گوشه فرش 
 console.log("Smart setup checks passed: one-tap proposal, editable manual tools, and transparent experimental status.");
 
 if (!html.includes('class="advanced-tools dimension-settings"')) throw new Error("Optional dimension controls should be collapsed by default.");
+
+ // Exercise the real grid detector against a synthetic, evenly spaced chart.
+ const testWidth=400,testHeight=200,pitch=8,pixels=new Uint8ClampedArray(testWidth*testHeight*4);
+ for(let y=0;y<testHeight;y++)for(let x=0;x<testWidth;x++){
+  const line=x%pitch===0||y%pitch===0,gray=line?35:205,i=(y*testWidth+x)*4;
+  pixels[i]=gray;pixels[i+1]=gray;pixels[i+2]=gray;pixels[i+3]=255;
+ }
+ const fakeDocument={createElement:()=>({width:0,height:0,getContext:()=>({drawImage(){},getImageData:()=>({data:pixels})})})};
+ const visionContext={document:fakeDocument,setTimeout,console};visionContext.window=visionContext;
+ vm.runInNewContext(vision,visionContext);
+ const estimate=await visionContext.NaqshKhanVision.estimateGridSpacing({naturalWidth:testWidth,naturalHeight:testHeight},{corners:[{x:0,y:0},{x:testWidth-1,y:0},{x:testWidth-1,y:testHeight-1},{x:0,y:testHeight-1}],maxSide:1400});
+ if(Math.abs(estimate.cols-50)>3||Math.abs(estimate.rows-25)>3)throw new Error("Grid detector failed synthetic chart: "+JSON.stringify({rows:estimate.rows,cols:estimate.cols,pitchX:estimate.pitchX,pitchY:estimate.pitchY,confidence:estimate.confidence}));
+ console.log("Vision regression passed: synthetic 50×25 grid detected within ±3 cells.");
